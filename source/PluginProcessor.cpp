@@ -10,10 +10,16 @@ constexpr const char* kParamMasterGain = "masterGain";
 constexpr const char* kParamVelocityCurve = "velocityCurve";
 constexpr const char* kParamTone = "tone";
 constexpr const char* kParamLidPosition = "lidPosition";
+constexpr const char* kParamMicDistance = "micDistance";
 constexpr const char* kParamAttackMs = "attackMs";
 constexpr const char* kParamReleaseScale = "releaseScale";
 constexpr const char* kParamSustainResonance = "sustainResonance";
 constexpr const char* kParamReleaseNoise = "releaseNoise";
+constexpr const char* kParamPedalNoise = "pedalNoise";
+constexpr const char* kParamEqLow = "eqLow";
+constexpr const char* kParamEqMid = "eqMid";
+constexpr const char* kParamEqHigh = "eqHigh";
+constexpr const char* kParamCompression = "compression";
 constexpr const char* kParamStereoWidth = "stereoWidth";
 constexpr const char* kParamReverbMix = "reverbMix";
 constexpr const char* kParamReverbSize = "reverbSize";
@@ -29,10 +35,16 @@ DonKeyPianoProcessor::DonKeyPianoProcessor()
     paramVelocityCurve = apvts.getRawParameterValue (kParamVelocityCurve);
     paramTone = apvts.getRawParameterValue (kParamTone);
     paramLidPosition = apvts.getRawParameterValue (kParamLidPosition);
+    paramMicDistance = apvts.getRawParameterValue (kParamMicDistance);
     paramAttackMs = apvts.getRawParameterValue (kParamAttackMs);
     paramReleaseScale = apvts.getRawParameterValue (kParamReleaseScale);
     paramSustainResonance = apvts.getRawParameterValue (kParamSustainResonance);
     paramReleaseNoise = apvts.getRawParameterValue (kParamReleaseNoise);
+    paramPedalNoise = apvts.getRawParameterValue (kParamPedalNoise);
+    paramEqLow = apvts.getRawParameterValue (kParamEqLow);
+    paramEqMid = apvts.getRawParameterValue (kParamEqMid);
+    paramEqHigh = apvts.getRawParameterValue (kParamEqHigh);
+    paramCompression = apvts.getRawParameterValue (kParamCompression);
     paramStereoWidth = apvts.getRawParameterValue (kParamStereoWidth);
     paramReverbMix = apvts.getRawParameterValue (kParamReverbMix);
     paramReverbSize = apvts.getRawParameterValue (kParamReverbSize);
@@ -103,6 +115,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout DonKeyPianoProcessor::create
         1.0f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { kParamMicDistance, 1 },
+        "Mic Distance",
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f),
+        0.25f));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { kParamAttackMs, 1 },
         "Attack",
         juce::NormalisableRange<float> (0.0f, 150.0f, 0.5f),
@@ -127,6 +145,39 @@ juce::AudioProcessorValueTreeState::ParameterLayout DonKeyPianoProcessor::create
         "Key-Off Noise",
         juce::NormalisableRange<float> (0.0f, 1.5f, 0.01f),
         0.8f));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { kParamPedalNoise, 1 },
+        "Pedal Noise",
+        juce::NormalisableRange<float> (0.0f, 1.5f, 0.01f),
+        0.8f));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { kParamEqLow, 1 },
+        "EQ Low",
+        juce::NormalisableRange<float> (-9.0f, 9.0f, 0.1f),
+        0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { kParamEqMid, 1 },
+        "EQ Mid",
+        juce::NormalisableRange<float> (-9.0f, 9.0f, 0.1f),
+        0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { kParamEqHigh, 1 },
+        "EQ High",
+        juce::NormalisableRange<float> (-9.0f, 9.0f, 0.1f),
+        0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { kParamCompression, 1 },
+        "Compression",
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f),
+        0.15f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { kParamStereoWidth, 1 },
@@ -182,10 +233,16 @@ void DonKeyPianoProcessor::syncEngineParameters()
     p.velocityCurve = paramVelocityCurve->load();
     p.tone = paramTone->load();
     p.lidPosition = paramLidPosition->load();
+    p.micDistance = paramMicDistance->load();
     p.attackMs = paramAttackMs->load();
     p.releaseScale = paramReleaseScale->load();
     p.sustainResonance = paramSustainResonance->load();
     p.releaseNoiseLevel = paramReleaseNoise->load();
+    p.pedalNoiseLevel = paramPedalNoise->load();
+    p.eqLowDb = paramEqLow->load();
+    p.eqMidDb = paramEqMid->load();
+    p.eqHighDb = paramEqHigh->load();
+    p.compression = paramCompression->load();
     p.stereoWidth = paramStereoWidth->load();
     p.reverbMix = paramReverbMix->load();
     p.reverbSize = paramReverbSize->load();
@@ -200,9 +257,94 @@ void DonKeyPianoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, buffer.getNumSamples());
 
+    {
+        const juce::ScopedTryLock tl (uiMidiLock);
+        if (tl.isLocked() && ! pendingUiMidi.isEmpty())
+        {
+            midiMessages.addEvents (pendingUiMidi, 0, buffer.getNumSamples(), 0);
+            pendingUiMidi.clear();
+        }
+    }
+
+    float maxVel = midiActivityLevel.load (std::memory_order_relaxed) * 0.88f;
+    for (const auto metadata : midiMessages)
+    {
+        const auto m = metadata.getMessage();
+        if (m.isNoteOn() && m.getVelocity() > 0)
+            maxVel = std::max (maxVel, static_cast<float> (m.getVelocity()) / 127.0f);
+    }
+    midiActivityLevel.store (maxVel, std::memory_order_relaxed);
+
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
     syncEngineParameters();
     engine.process (buffer, midiMessages);
+}
+
+void DonKeyPianoProcessor::injectPedalCcFromUi (int ccNumber, bool down)
+{
+    const juce::ScopedLock sl (uiMidiLock);
+    pendingUiMidi.addEvent (juce::MidiMessage::controllerEvent (1, ccNumber, down ? 127 : 0), 0);
+}
+
+void DonKeyPianoProcessor::applyCharacterPreset (int presetIndex)
+{
+    auto setParam = [this] (const char* id, float plainVal)
+    {
+        if (auto* p = apvts.getParameter (id))
+            p->setValueNotifyingHost (p->convertTo0to1 (plainVal));
+    };
+
+    if (presetIndex == 0) // Estudio Grand
+    {
+        setParam (kParamModel, 0.0f);
+        setParam (kParamMicDistance, 0.25f);
+        setParam (kParamTone, 0.05f);
+        setParam (kParamLidPosition, 0.90f);
+        setParam (kParamSustainResonance, 0.35f);
+        setParam (kParamReleaseNoise, 0.75f);
+        setParam (kParamPedalNoise, 0.70f);
+        setParam (kParamEqLow, 0.5f);
+        setParam (kParamEqMid, 0.0f);
+        setParam (kParamEqHigh, 1.0f);
+        setParam (kParamCompression, 0.20f);
+        setParam (kParamReverbMix, 0.20f);
+        setParam (kParamReverbSize, 0.52f);
+        setParam (kParamStereoWidth, 1.05f);
+    }
+    else if (presetIndex == 1) // Concierto
+    {
+        setParam (kParamModel, 0.0f);
+        setParam (kParamMicDistance, 0.60f);
+        setParam (kParamTone, 0.30f);
+        setParam (kParamLidPosition, 1.00f);
+        setParam (kParamSustainResonance, 0.55f);
+        setParam (kParamReleaseNoise, 0.65f);
+        setParam (kParamPedalNoise, 0.55f);
+        setParam (kParamEqLow, 1.2f);
+        setParam (kParamEqMid, -0.5f);
+        setParam (kParamEqHigh, 2.0f);
+        setParam (kParamCompression, 0.15f);
+        setParam (kParamReverbMix, 0.38f);
+        setParam (kParamReverbSize, 0.78f);
+        setParam (kParamStereoWidth, 1.30f);
+    }
+    else if (presetIndex == 2) // Intimo (Upright KW)
+    {
+        setParam (kParamModel, 1.0f);
+        setParam (kParamMicDistance, 0.08f);
+        setParam (kParamTone, -0.35f);
+        setParam (kParamLidPosition, 0.55f);
+        setParam (kParamSustainResonance, 0.22f);
+        setParam (kParamReleaseNoise, 0.95f);
+        setParam (kParamPedalNoise, 0.90f);
+        setParam (kParamEqLow, 1.5f);
+        setParam (kParamEqMid, 0.5f);
+        setParam (kParamEqHigh, -2.0f);
+        setParam (kParamCompression, 0.28f);
+        setParam (kParamReverbMix, 0.10f);
+        setParam (kParamReverbSize, 0.32f);
+        setParam (kParamStereoWidth, 0.85f);
+    }
 }
 
 void DonKeyPianoProcessor::parameterChanged (const juce::String& parameterID, float)

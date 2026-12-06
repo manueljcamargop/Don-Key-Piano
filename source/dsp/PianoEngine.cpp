@@ -137,11 +137,24 @@ void PianoEngine::prepare (double sampleRate, int maxBlockSize, int /*numOutputC
     spec.numChannels = 2;
     reverb.prepare (spec);
     reverbBuffer.setSize (2, currentBlockSize);
+    dryCompBuffer.setSize (2, currentBlockSize);
+
+    eqLowShelf.prepare (spec);
+    eqMidBell.prepare (spec);
+    eqHighShelf.prepare (spec);
+    lastEqLowDb = 999.0f;
+    lastEqMidDb = 999.0f;
+    lastEqHighDb = 999.0f;
+
+    compressor.prepare (spec);
+    compressor.setAttack (14.0f);
+    compressor.setRelease (140.0f);
 
     smoothedMasterGain.reset (currentSampleRate, 0.02);
     smoothedMasterGain.setCurrentAndTargetValue (dbToGain (params.masterGainDb));
     smoothedReverbMix.reset (currentSampleRate, 0.02);
-    smoothedReverbMix.setCurrentAndTargetValue (params.reverbMix);
+    const float effectiveRev = std::clamp (params.reverbMix + params.micDistance * 0.18f, 0.0f, 1.0f);
+    smoothedReverbMix.setCurrentAndTargetValue (effectiveRev);
 
     reset();
 }
@@ -161,8 +174,14 @@ void PianoEngine::reset()
     sostenutoPedalDown = false;
     softPedalDown = false;
     activeVoiceCount.store (0, std::memory_order_relaxed);
+    outputLevelL.store (0.0f, std::memory_order_relaxed);
+    outputLevelR.store (0.0f, std::memory_order_relaxed);
     resonance.reset();
     reverb.reset();
+    eqLowShelf.reset();
+    eqMidBell.reset();
+    eqHighShelf.reset();
+    compressor.reset();
 }
 
 void PianoEngine::setPendingBank (const SampleBank* newBank) noexcept
@@ -174,7 +193,8 @@ void PianoEngine::setParameters (const PianoParameters& newParams) noexcept
 {
     params = newParams;
     smoothedMasterGain.setTargetValue (dbToGain (params.masterGainDb));
-    smoothedReverbMix.setTargetValue (std::clamp (params.reverbMix, 0.0f, 1.0f));
+    const float effectiveRev = std::clamp (params.reverbMix + params.micDistance * 0.18f, 0.0f, 1.0f);
+    smoothedReverbMix.setTargetValue (effectiveRev);
 }
 
 void PianoEngine::process (juce::AudioBuffer<float>& outputBuffer, const juce::MidiBuffer& midiMessages)
@@ -208,6 +228,8 @@ void PianoEngine::process (juce::AudioBuffer<float>& outputBuffer, const juce::M
 
     if (reverbBuffer.getNumSamples() < numSamples)
         reverbBuffer.setSize (2, numSamples, false, false, true);
+    if (dryCompBuffer.getNumSamples() < numSamples)
+        dryCompBuffer.setSize (2, numSamples, false, false, true);
 
     // Ensure stereo rendering scratch if host is mono
     float* outL = outputBuffer.getWritePointer (0);
@@ -273,12 +295,65 @@ void PianoEngine::process (juce::AudioBuffer<float>& outputBuffer, const juce::M
             outR[i] = mid - side;
         }
 
-        // Acoustic Reverb
-        const float mixTarget = params.reverbMix;
+        // 3-Band Acoustic Piano Mastering EQ
+        if (std::abs (params.eqLowDb - lastEqLowDb) > 0.01f)
+        {
+            lastEqLowDb = params.eqLowDb;
+            *eqLowShelf.state = *juce::dsp::IIR::Coefficients<float>::makeLowShelf (
+                currentSampleRate, 115.0f, 0.707f, dbToGain (std::clamp (params.eqLowDb, -12.0f, 12.0f)));
+        }
+        if (std::abs (params.eqMidDb - lastEqMidDb) > 0.01f)
+        {
+            lastEqMidDb = params.eqMidDb;
+            *eqMidBell.state = *juce::dsp::IIR::Coefficients<float>::makePeakFilter (
+                currentSampleRate, 950.0f, 0.85f, dbToGain (std::clamp (params.eqMidDb, -12.0f, 12.0f)));
+        }
+        if (std::abs (params.eqHighDb - lastEqHighDb) > 0.01f)
+        {
+            lastEqHighDb = params.eqHighDb;
+            *eqHighShelf.state = *juce::dsp::IIR::Coefficients<float>::makeHighShelf (
+                currentSampleRate, 4400.0f, 0.707f, dbToGain (std::clamp (params.eqHighDb, -12.0f, 12.0f)));
+        }
+
+        {
+            float* chans[2] = { outL, outR };
+            juce::dsp::AudioBlock<float> stereoBlock (chans, 2, static_cast<size_t> (numSamples));
+            juce::dsp::ProcessContextReplacing<float> eqCtx (stereoBlock);
+            if (std::abs (params.eqLowDb) > 0.05f)
+                eqLowShelf.process (eqCtx);
+            if (std::abs (params.eqMidDb) > 0.05f)
+                eqMidBell.process (eqCtx);
+            if (std::abs (params.eqHighDb) > 0.05f)
+                eqHighShelf.process (eqCtx);
+
+            // Parallel Studio Glue Compressor
+            const float compAmt = std::clamp (params.compression, 0.0f, 1.0f);
+            if (compAmt > 0.01f)
+            {
+                dryCompBuffer.copyFrom (0, 0, outL, numSamples);
+                dryCompBuffer.copyFrom (1, 0, outR, numSamples);
+
+                compressor.setThreshold (-4.0f - compAmt * 22.0f);
+                compressor.setRatio (1.4f + compAmt * 3.1f);
+                compressor.process (eqCtx);
+
+                const float makeup = dbToGain (compAmt * 4.5f);
+                const float* dryL = dryCompBuffer.getReadPointer (0);
+                const float* dryR = dryCompBuffer.getReadPointer (1);
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    outL[i] = dryL[i] * (1.0f - compAmt) + outL[i] * makeup * compAmt;
+                    outR[i] = dryR[i] * (1.0f - compAmt) + outR[i] * makeup * compAmt;
+                }
+            }
+        }
+
+        // Acoustic Reverb (scaled by Reverb Mix + subtle Mic Distance room perspective)
+        const float mixTarget = std::clamp (params.reverbMix + params.micDistance * 0.18f, 0.0f, 1.0f);
         if (mixTarget > 0.001f || smoothedReverbMix.isSmoothing())
         {
             juce::dsp::Reverb::Parameters revParams;
-            revParams.roomSize = std::clamp (params.reverbSize, 0.0f, 1.0f);
+            revParams.roomSize = std::clamp (params.reverbSize + params.micDistance * 0.15f, 0.0f, 1.0f);
             revParams.damping = std::clamp (params.reverbDamp, 0.0f, 1.0f);
             revParams.wetLevel = 1.0f;
             revParams.dryLevel = 0.0f;
@@ -307,21 +382,31 @@ void PianoEngine::process (juce::AudioBuffer<float>& outputBuffer, const juce::M
             smoothedReverbMix.skip (numSamples);
         }
 
-        // Master Gain + Transparent Soft Limiter
+        // Master Gain + Transparent Soft Limiter + Peak Metering
+        float peakL = 0.0f;
+        float peakR = 0.0f;
         for (int i = 0; i < numSamples; ++i)
         {
             const float gain = smoothedMasterGain.getNextValue();
             outL[i] = std::tanh (outL[i] * gain * 0.9f) / 0.9f;
             outR[i] = std::tanh (outR[i] * gain * 0.9f) / 0.9f;
+            peakL = std::max (peakL, std::abs (outL[i]));
+            peakR = std::max (peakR, std::abs (outR[i]));
         }
+        outputLevelL.store (peakL, std::memory_order_relaxed);
+        outputLevelR.store (peakR, std::memory_order_relaxed);
     }
     else
     {
+        float peakM = 0.0f;
         for (int i = 0; i < numSamples; ++i)
         {
             const float gain = smoothedMasterGain.getNextValue();
             outL[i] = std::tanh (outL[i] * gain * 0.9f) / 0.9f;
+            peakM = std::max (peakM, std::abs (outL[i]));
         }
+        outputLevelL.store (peakM, std::memory_order_relaxed);
+        outputLevelR.store (peakM, std::memory_order_relaxed);
         smoothedReverbMix.skip (numSamples);
     }
 }
@@ -447,7 +532,7 @@ void PianoEngine::handleSustainPedal (int ccValue)
     const bool stateChanged = (sustainPedalDown != down);
     sustainPedalDown = down;
 
-    if (stateChanged && activeBank != nullptr && ! activeBank->cc64Regions.empty() && params.releaseNoiseLevel > 0.001f)
+    if (stateChanged && activeBank != nullptr && ! activeBank->cc64Regions.empty() && params.pedalNoiseLevel > 0.001f)
     {
         std::uniform_real_distribution<float> randDist (0.0f, 1.0f);
         const float r = randDist (rng);
@@ -462,7 +547,7 @@ void PianoEngine::handleSustainPedal (int ccValue)
             if (r < reg.sfz.lorand || r >= reg.sfz.hirand)
                 continue;
 
-            triggerRegion (*activeBank, reg, reg.sfz.pitchKeycenter, 100, true, params.releaseNoiseLevel);
+            triggerRegion (*activeBank, reg, reg.sfz.pitchKeycenter, 100, true, params.pedalNoiseLevel);
         }
     }
 
@@ -614,8 +699,9 @@ void PianoEngine::triggerRegion (const SampleBank& /*bank*/,
     v.baseGainL = regionGain * std::cos (panAngle) * 1.4142f;
     v.baseGainR = regionGain * std::sin (panAngle) * 1.4142f;
 
-    // Envelope setup
-    const float attackSec = std::max (0.0005f, reg.sfz.ampegAttack + params.attackMs * 0.001f);
+    // Envelope setup (Mic Distance slightly softens initial hammer edge)
+    const float micAttackOffsetSec = params.micDistance * 0.006f;
+    const float attackSec = std::max (0.0005f, reg.sfz.ampegAttack + params.attackMs * 0.001f + micAttackOffsetSec);
     v.envAttackInc = 1.0f / std::max (1.0f, attackSec * static_cast<float> (currentSampleRate));
     v.envHoldSamplesRemaining = reg.sfz.ampegHold * static_cast<float> (currentSampleRate);
     v.envSustainLevel = std::clamp (reg.sfz.ampegSustain / 100.0f, 0.0f, 1.0f);
@@ -635,12 +721,13 @@ void PianoEngine::triggerRegion (const SampleBank& /*bank*/,
         v.envStage = EnvStage::Attack;
     }
 
-    // Dynamic Hammer Brightness / Lid Position Filter
+    // Dynamic Hammer Brightness / Lid Position / Mic Distance Filter
     const float lidCutoff = 2600.0f + params.lidPosition * 15400.0f; // 2.6 kHz closed .. 18 kHz open
     const float velBrightness = 0.45f + 0.55f * shapedVel;
     const float toneMul = std::pow (2.0f, params.tone * 1.4f);
+    const float micToneMul = 1.0f - params.micDistance * 0.32f;
     const float softMul = softPedalDown ? 0.62f : 1.0f;
-    const float effectiveCutoff = std::clamp (lidCutoff * velBrightness * toneMul * softMul, 300.0f, 20000.0f);
+    const float effectiveCutoff = std::clamp (lidCutoff * velBrightness * toneMul * micToneMul * softMul, 300.0f, 20000.0f);
 
     v.lpCoeff = computeOnePoleCoeff (effectiveCutoff, currentSampleRate);
     v.lpStateL = 0.0f;

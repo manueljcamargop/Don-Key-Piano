@@ -44,11 +44,19 @@ public:
     juce::MidiKeyboardState& getKeyboardState() noexcept { return keyboardState; }
 
     void loadCustomSfzFile (const juce::File& sfzFile);
+    void applyCharacterPreset (int presetIndex); // 0=Estudio Grand, 1=Concierto, 2=Intimo
+    void injectPedalCcFromUi (int ccNumber, bool down);
+
     juce::String getSampleStatusText() const;
     juce::String getActiveBankLicense() const;
     bool isSampleLoading() const noexcept { return sampleManager.isLoading(); }
     int getActiveVoiceCount() const noexcept { return engine.getActiveVoiceCount(); }
     bool isSustainDown() const noexcept { return engine.isSustainPedalDown(); }
+    bool isSostenutoDown() const noexcept { return engine.isSostenutoPedalDown(); }
+    bool isSoftDown() const noexcept { return engine.isSoftPedalDown(); }
+    float getOutputLevelL() const noexcept { return engine.getOutputLevelL(); }
+    float getOutputLevelR() const noexcept { return engine.getOutputLevelR(); }
+    float getMidiActivityLevel() const noexcept { return midiActivityLevel.load (std::memory_order_relaxed); }
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
@@ -66,15 +74,25 @@ private:
     juce::File customSfzFile;
     mutable juce::CriticalSection customFileLock;
 
+    juce::CriticalSection uiMidiLock;
+    juce::MidiBuffer pendingUiMidi;
+    std::atomic<float> midiActivityLevel { 0.0f };
+
     std::atomic<float>* paramModel = nullptr;
     std::atomic<float>* paramMasterGain = nullptr;
     std::atomic<float>* paramVelocityCurve = nullptr;
     std::atomic<float>* paramTone = nullptr;
     std::atomic<float>* paramLidPosition = nullptr;
+    std::atomic<float>* paramMicDistance = nullptr;
     std::atomic<float>* paramAttackMs = nullptr;
     std::atomic<float>* paramReleaseScale = nullptr;
     std::atomic<float>* paramSustainResonance = nullptr;
     std::atomic<float>* paramReleaseNoise = nullptr;
+    std::atomic<float>* paramPedalNoise = nullptr;
+    std::atomic<float>* paramEqLow = nullptr;
+    std::atomic<float>* paramEqMid = nullptr;
+    std::atomic<float>* paramEqHigh = nullptr;
+    std::atomic<float>* paramCompression = nullptr;
     std::atomic<float>* paramStereoWidth = nullptr;
     std::atomic<float>* paramReverbMix = nullptr;
     std::atomic<float>* paramReverbSize = nullptr;

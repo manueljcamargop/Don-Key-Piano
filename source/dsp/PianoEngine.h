@@ -14,14 +14,20 @@ struct PianoParameters
 {
     float masterGainDb = 0.0f;
     float velocityCurve = 0.0f;       // -1.0 (soft) .. +1.0 (hard)
-    float tone = 0.0f;                // -1.0 (warm) .. +1.0 (bright)
+    float tone = 0.0f;                // -1.0 (suave/warm) .. +1.0 (brillante/bright)
     float lidPosition = 1.0f;         // 0.0 (closed) .. 1.0 (open)
+    float micDistance = 0.25f;        // 0.0 (cerca/close) .. 1.0 (lejos/far)
     float attackMs = 0.0f;            // 0 .. 150 ms added attack
     float releaseScale = 1.0f;        // 0.25 .. 2.5 multiplier
     float sustainResonance = 0.35f;   // 0.0 .. 1.0
-    float releaseNoiseLevel = 0.8f;   // 0.0 .. 1.5
+    float releaseNoiseLevel = 0.8f;   // 0.0 .. 1.5 (key-off noise)
+    float pedalNoiseLevel = 0.8f;     // 0.0 .. 1.5 (pedal mechanism noise)
+    float eqLowDb = 0.0f;             // -9.0 .. +9.0 dB
+    float eqMidDb = 0.0f;             // -9.0 .. +9.0 dB
+    float eqHighDb = 0.0f;            // -9.0 .. +9.0 dB
+    float compression = 0.15f;        // 0.0 .. 1.0
     float stereoWidth = 1.0f;         // 0.0 .. 2.0
-    float reverbMix = 0.18f;          // 0.0 .. 1.0
+    float reverbMix = 0.22f;          // 0.0 .. 1.0
     float reverbSize = 0.55f;         // 0.0 .. 1.0
     float reverbDamp = 0.45f;         // 0.0 .. 1.0
 };
@@ -45,7 +51,10 @@ public:
 
     int getActiveVoiceCount() const noexcept { return activeVoiceCount.load (std::memory_order_relaxed); }
     bool isSustainPedalDown() const noexcept { return sustainPedalDown; }
+    bool isSostenutoPedalDown() const noexcept { return sostenutoPedalDown; }
     bool isSoftPedalDown() const noexcept { return softPedalDown; }
+    float getOutputLevelL() const noexcept { return outputLevelL.load (std::memory_order_relaxed); }
+    float getOutputLevelR() const noexcept { return outputLevelR.load (std::memory_order_relaxed); }
 
 private:
     enum class EnvStage
@@ -150,6 +159,21 @@ private:
     SympatheticResonator resonance;
     juce::dsp::Reverb reverb;
     juce::AudioBuffer<float> reverbBuffer;
+    juce::AudioBuffer<float> dryCompBuffer;
+
+    using StereoIIR = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
+    StereoIIR eqLowShelf;
+    StereoIIR eqMidBell;
+    StereoIIR eqHighShelf;
+    float lastEqLowDb = 999.0f;
+    float lastEqMidDb = 999.0f;
+    float lastEqHighDb = 999.0f;
+
+    juce::dsp::Compressor<float> compressor;
+
+    std::atomic<float> outputLevelL { 0.0f };
+    std::atomic<float> outputLevelR { 0.0f };
+
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedMasterGain;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedReverbMix;
 };

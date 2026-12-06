@@ -78,6 +78,12 @@ target_sources(DonKeyPiano PRIVATE
     source/PluginProcessor.cpp
     source/PluginEditor.h
     source/PluginEditor.cpp
+    source/ui/DonKeyLookAndFeel.h
+    source/ui/PianoKeyboardWidget.h
+)
+
+juce_add_binary_data(DonKeyPianoAssets SOURCES
+    assets/ui/piano_harp.jpg
 )
 
 target_compile_definitions(DonKeyPiano PUBLIC
@@ -90,6 +96,7 @@ target_compile_definitions(DonKeyPiano PUBLIC
 target_link_libraries(DonKeyPiano
     PRIVATE
         DonKeyEngine
+        DonKeyPianoAssets
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_gui_extra
