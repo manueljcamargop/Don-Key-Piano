@@ -13,9 +13,9 @@ DonKeyPianoEditor::DonKeyPianoEditor (DonKeyPianoProcessor& p)
 
     harpImage = juce::ImageCache::getFromMemory (BinaryData::piano_harp_jpg, BinaryData::piano_harp_jpgSize);
 
-    setSize (1000, 575);
+    setSize (1120, 590);
     setResizable (true, true);
-    setResizeLimits (860, 500, 1400, 860);
+    setResizeLimits (940, 520, 1500, 900);
 
     // Header model selector & buttons
     auto styleNavBtn = [] (juce::TextButton& b)
@@ -99,7 +99,7 @@ DonKeyPianoEditor::DonKeyPianoEditor (DonKeyPianoProcessor& p)
 
     micDistanceSlider.setSliderStyle (juce::Slider::LinearVertical);
     micDistanceSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    micDistanceSlider.setTooltip ("Distancia de micrófonos (Cerca ↔ Lejos)");
+    micDistanceSlider.setTooltip (juce::String::fromUTF8 ("Distancia de micrófonos (Cerca / Lejos)"));
     addAndMakeVisible (micDistanceSlider);
 
     auto styleTinyLabel = [] (juce::Label& l, const juce::String& txt, juce::Justification just = juce::Justification::centred)
@@ -109,10 +109,10 @@ DonKeyPianoEditor::DonKeyPianoEditor (DonKeyPianoProcessor& p)
         l.setColour (juce::Label::textColourId, ui::Palette::textSecondary);
         l.setJustificationType (just);
     };
-    styleTinyLabel (micTitleLabel, "Posición de micrófono");
+    styleTinyLabel (micTitleLabel, juce::String::fromUTF8 ("Posición de micrófono"));
     micTitleLabel.setColour (juce::Label::textColourId, ui::Palette::textPrimary);
     styleTinyLabel (micNearLabel, "Cerca", juce::Justification::centredRight);
-    styleTinyLabel (micFarLabel, "Lejos", juce::Justification::centredLeft);
+    styleTinyLabel (micFarLabel, "Lejos", juce::Justification::centredRight);
     addAndMakeVisible (micTitleLabel);
     addAndMakeVisible (micNearLabel);
     addAndMakeVisible (micFarLabel);
@@ -124,9 +124,9 @@ DonKeyPianoEditor::DonKeyPianoEditor (DonKeyPianoProcessor& p)
     micDistanceAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, "micDistance", micDistanceSlider);
 
     // Right rack: AMBIENTE y EFECTOS
-    configureKnob (reverbSlider, reverbLabel, "Reverberación natural");
+    configureKnob (reverbSlider, reverbLabel, juce::String::fromUTF8 ("Reverberación natural"));
 
-    styleTinyLabel (eqTitleLabel, "Ecualización");
+    styleTinyLabel (eqTitleLabel, juce::String::fromUTF8 ("Ecualización"));
     eqTitleLabel.setColour (juce::Label::textColourId, ui::Palette::textPrimary);
     addAndMakeVisible (eqTitleLabel);
 
@@ -134,7 +134,7 @@ DonKeyPianoEditor::DonKeyPianoEditor (DonKeyPianoProcessor& p)
     configureKnob (eqMidSlider, eqMidLabel, "Medios", false, true, 14.0f);
     configureKnob (eqHighSlider, eqHighLabel, "Agudos", false, true, 14.0f);
 
-    configureKnob (compSlider, compLabel, "Compresión");
+    configureKnob (compSlider, compLabel, juce::String::fromUTF8 ("Compresión"));
 
     configureKnob (toneSlider, toneTitleLabel, "Timbre", true, true);
     styleTinyLabel (toneSoftLabel, "Suave", juce::Justification::centredRight);
@@ -306,7 +306,7 @@ void DonKeyPianoEditor::paint (juce::Graphics& g)
         g.drawText (title, hdr.toNearestInt(), juce::Justification::centred);
     };
 
-    drawRack (leftPanelBounds, "ACÚSTICA");
+    drawRack (leftPanelBounds, juce::String::fromUTF8 ("ACÚSTICA"));
     drawRack (rightPanelBounds, "AMBIENTE y EFECTOS");
 
     // Meters in header right
@@ -396,13 +396,13 @@ void DonKeyPianoEditor::resized()
     presetIntimateBtn.setBounds (tabRow.reduced (2, 0));
 
     // Main body: Left Rack | Center Piano | Right Rack
-    const int rackWidth = juce::jlimit (178, 220, getWidth() / 5);
+    const int rackWidth = juce::jlimit (174, 200, getWidth() / 6);
     leftPanelBounds = area.removeFromLeft (rackWidth);
     rightPanelBounds = area.removeFromRight (rackWidth);
 
     // Center Piano: Upper Harp + Lower Keyboard/Pedals
     auto centerArea = area;
-    const int keyboardHeight = juce::jlimit (140, 195, static_cast<int> (static_cast<float> (centerArea.getHeight()) * 0.40f));
+    const int keyboardHeight = juce::jlimit (152, 200, static_cast<int> (static_cast<float> (centerArea.getHeight()) * 0.42f));
     pianoKeyboard.setBounds (centerArea.removeFromBottom (keyboardHeight));
     harpBounds = centerArea;
 
@@ -421,38 +421,40 @@ void DonKeyPianoEditor::resized()
             s.setBounds (block.withSizeKeepingCentre (kSize, kSize));
         };
 
-        placeKnobRow (resonanceSlider, resonanceLabel, rowH, 54);
-        placeKnobRow (keyNoiseSlider, keyNoiseLabel, rowH, 54);
-        placeKnobRow (pedalNoiseSlider, pedalNoiseLabel, rowH, 58);
+        placeKnobRow (resonanceSlider, resonanceLabel, rowH, 52);
+        placeKnobRow (keyNoiseSlider, keyNoiseLabel, rowH, 52);
+        placeKnobRow (pedalNoiseSlider, pedalNoiseLabel, rowH, 56);
 
         auto micBlock = r;
         micTitleLabel.setBounds (micBlock.removeFromTop (18));
-        auto faderRow = micBlock.reduced (4, 4);
-        const int sideW = (faderRow.getWidth() - 34) / 2;
-        micFarLabel.setBounds (faderRow.removeFromLeft (sideW).removeFromTop (22));
-        micNearLabel.setBounds (faderRow.removeFromRight (sideW).removeFromBottom (22));
-        micDistanceSlider.setBounds (faderRow);
+        auto faderRow = micBlock.reduced (4, 6);
+        const int faderW = 36;
+        auto labelCol = faderRow.withWidth ((faderRow.getWidth() - faderW) / 2);
+        micFarLabel.setBounds (labelCol.removeFromTop (20));
+        micNearLabel.setBounds (labelCol.removeFromBottom (20));
+        micDistanceSlider.setBounds (faderRow.withSizeKeepingCentre (faderW, faderRow.getHeight()));
     }
 
     // Layout Right Rack ("AMBIENTE y EFECTOS")
     {
-        auto r = rightPanelBounds.reduced (12, 8);
+        auto r = rightPanelBounds.reduced (10, 8);
         r.removeFromTop (28); // title bar
         const int totalH = r.getHeight();
         const int rowH = totalH / 4;
 
         auto revBlock = r.removeFromTop (rowH);
         reverbLabel.setBounds (revBlock.removeFromTop (18));
-        const int revSize = juce::jmin (54, revBlock.getHeight() - 4);
+        const int revSize = juce::jmin (52, revBlock.getHeight() - 4);
         reverbSlider.setBounds (revBlock.withSizeKeepingCentre (revSize, revSize));
 
         auto eqBlock = r.removeFromTop (rowH);
         eqTitleLabel.setBounds (eqBlock.removeFromTop (18));
+        eqBlock.removeFromBottom (6);
         const int colW = eqBlock.getWidth() / 3;
         auto placeMiniEq = [&] (juce::Slider& s, juce::Label& l, juce::Rectangle<int> col)
         {
-            l.setBounds (col.removeFromBottom (16));
-            const int ks = juce::jmin (42, col.getWidth() - 4, col.getHeight() - 2);
+            l.setBounds (col.removeFromBottom (15));
+            const int ks = juce::jmin (38, col.getWidth() - 4, col.getHeight() - 2);
             s.setBounds (col.withSizeKeepingCentre (ks, ks));
         };
         placeMiniEq (eqLowSlider, eqLowLabel, eqBlock.removeFromLeft (colW));
@@ -461,16 +463,16 @@ void DonKeyPianoEditor::resized()
 
         auto compBlock = r.removeFromTop (rowH);
         compLabel.setBounds (compBlock.removeFromTop (18));
-        const int compSize = juce::jmin (54, compBlock.getHeight() - 4);
+        const int compSize = juce::jmin (52, compBlock.getHeight() - 4);
         compSlider.setBounds (compBlock.withSizeKeepingCentre (compSize, compSize));
 
         auto toneBlock = r;
         toneTitleLabel.setBounds (toneBlock.removeFromTop (18));
         auto toneRow = toneBlock.reduced (2, 2);
-        const int sideW = 48;
-        toneSoftLabel.setBounds (toneRow.removeFromLeft (sideW).removeFromBottom (22));
-        toneBrightLabel.setBounds (toneRow.removeFromRight (sideW).removeFromBottom (22));
-        const int toneSize = juce::jmin (60, toneRow.getWidth() - 4, toneRow.getHeight() - 2);
+        const int sideW = 46;
+        toneSoftLabel.setBounds (toneRow.removeFromLeft (sideW).removeFromBottom (20));
+        toneBrightLabel.setBounds (toneRow.removeFromRight (sideW).removeFromBottom (20));
+        const int toneSize = juce::jmin (56, toneRow.getWidth() - 4, toneRow.getHeight() - 2);
         toneSlider.setBounds (toneRow.withSizeKeepingCentre (toneSize, toneSize));
     }
 }
@@ -494,7 +496,7 @@ void DonKeyPianoEditor::timerCallback()
     statusLabel.setText (audioProcessor.getSampleStatusText()
                          + "  |  Voces activas: " + juce::String (voices),
                          juce::dontSendNotification);
-    creditsLabel.setText ("Créditos: " + audioProcessor.getActiveBankLicense(),
+    creditsLabel.setText (juce::String::fromUTF8 ("Créditos: ") + audioProcessor.getActiveBankLicense(),
                           juce::dontSendNotification);
 
     repaint (meterBounds);

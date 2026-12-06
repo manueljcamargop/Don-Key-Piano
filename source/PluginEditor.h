@@ -39,7 +39,7 @@ private:
 
     juce::TextButton presetStudioBtn { "Estudio Grand" };
     juce::TextButton presetConcertBtn { "Concierto" };
-    juce::TextButton presetIntimateBtn { "Íntimo" };
+    juce::TextButton presetIntimateBtn { juce::String::fromUTF8 ("Íntimo") };
     int activePresetTab = 0;
 
     juce::Slider masterVolSlider;

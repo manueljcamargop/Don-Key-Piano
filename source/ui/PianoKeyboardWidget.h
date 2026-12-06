@@ -11,8 +11,8 @@ namespace donkey::ui
 class PianoKeyboardWidget : public juce::Component
 {
 public:
-    static constexpr int kLowestNote = 21;  // A0
-    static constexpr int kHighestNote = 108; // C8 (88 keys)
+    static constexpr int kMinMidiNote = 21;  // A0
+    static constexpr int kMaxMidiNote = 108; // C8
 
     explicit PianoKeyboardWidget (juce::MidiKeyboardState& state)
         : keyboardState (state)
@@ -41,16 +41,26 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto bounds = getLocalBounds().toFloat();
+        const float cheekW = 20.0f;
         const float pedalZoneHeight = 46.0f;
         const float feltStripHeight = 7.0f;
         const float keybedBottom = bounds.getBottom() - pedalZoneHeight;
-        const juce::Rectangle<float> keybedRect (bounds.getX() + 14.0f, bounds.getY(),
-                                                 bounds.getWidth() - 28.0f, keybedBottom - bounds.getY());
+        const juce::Rectangle<float> keybedRect (bounds.getX() + cheekW, bounds.getY(),
+                                                 bounds.getWidth() - cheekW * 2.0f, keybedBottom - bounds.getY());
 
-        // Dark mahogany cheek blocks on left & right of keyboard
-        g.setColour (juce::Colour (0xff110c09));
-        g.fillRect (bounds.getX(), bounds.getY(), 14.0f, keybedRect.getHeight() + 6.0f);
-        g.fillRect (keybedRect.getRight(), bounds.getY(), 14.0f, keybedRect.getHeight() + 6.0f);
+        // Dark mahogany cheek blocks on left & right with octave shift arrows
+        const juce::Rectangle<float> leftCheek (bounds.getX(), bounds.getY(), cheekW, keybedRect.getHeight() + 4.0f);
+        const juce::Rectangle<float> rightCheek (keybedRect.getRight(), bounds.getY(), cheekW, keybedRect.getHeight() + 4.0f);
+
+        g.setColour (juce::Colour (0xff120d09));
+        g.fillRect (leftCheek);
+        g.fillRect (rightCheek);
+
+        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        g.setColour (lowestVisibleNote > kMinMidiNote ? juce::Colour (0xffd4ab68) : juce::Colour (0xff4a4238));
+        g.drawText ("<", leftCheek.toNearestInt(), juce::Justification::centred);
+        g.setColour (highestVisibleNote < kMaxMidiNote ? juce::Colour (0xffd4ab68) : juce::Colour (0xff4a4238));
+        g.drawText (">", rightCheek.toNearestInt(), juce::Justification::centred);
 
         // Hardwood floor beneath keybed + pedals
         const juce::Rectangle<float> floorRect (bounds.getX(), keybedBottom, bounds.getWidth(), pedalZoneHeight);
@@ -68,22 +78,21 @@ public:
 
         const juce::Rectangle<float> keysArea = keybedRect.withTop (feltRect.getBottom());
 
-        // Count white keys (52 for 88-key piano)
-        constexpr int kNumWhiteKeys = 52;
-        const float whiteW = keysArea.getWidth() / static_cast<float> (kNumWhiteKeys);
+        const int numWhiteKeys = countWhiteKeys();
+        const float whiteW = keysArea.getWidth() / static_cast<float> (numWhiteKeys);
         const float whiteH = keysArea.getHeight();
-        const float blackW = whiteW * 0.62f;
-        const float blackH = whiteH * 0.62f;
+        const float blackW = whiteW * 0.60f;
+        const float blackH = whiteH * 0.61f;
 
         // Draw white keys first
         int whiteIdx = 0;
-        for (int note = kLowestNote; note <= kHighestNote; ++note)
+        for (int note = lowestVisibleNote; note <= highestVisibleNote; ++note)
         {
             if (isBlackKey (note))
                 continue;
 
             const float kx = keysArea.getX() + static_cast<float> (whiteIdx) * whiteW;
-            const juce::Rectangle<float> kr (kx, keysArea.getY(), whiteW - 0.7f, whiteH);
+            const juce::Rectangle<float> kr (kx, keysArea.getY(), whiteW - 0.8f, whiteH);
             const bool down = keyboardState.isNoteOnForChannels (0xffff, note);
 
             juce::ColourGradient wg (down ? juce::Colour (0xffdfd3b8) : juce::Colour (0xfff7f3ea),
@@ -91,10 +100,9 @@ public:
                                      down ? juce::Colour (0xffc2b18c) : juce::Colour (0xffe3dccd),
                                      kr.getX(), kr.getBottom(), false);
             g.setGradientFill (wg);
-            g.fillRoundedRectangle (kr, 1.5f);
+            g.fillRoundedRectangle (kr, 1.8f);
 
-            // Key lip bevel at bottom
-            const float lipH = down ? 2.5f : 5.0f;
+            const float lipH = down ? 2.5f : 5.5f;
             g.setColour (down ? juce::Colour (0xff9b8a6b) : juce::Colour (0xffc8bfa9));
             g.fillRect (kr.getX(), kr.getBottom() - lipH, kr.getWidth(), lipH);
 
@@ -105,7 +113,20 @@ public:
             }
 
             g.setColour (juce::Colour (0xff2c2823));
-            g.drawRect (kr, 0.6f);
+            g.drawRect (kr, 0.7f);
+
+            // Subtle C-note octave marker (C2, C3, C4, C5, C6, C7)
+            if (note % 12 == 0)
+            {
+                const int oct = (note / 12) - 1;
+                g.setFont (juce::FontOptions (9.0f));
+                g.setColour (juce::Colour (0xff8a8070));
+                g.drawText ("C" + juce::String (oct),
+                            static_cast<int> (kr.getX()),
+                            static_cast<int> (kr.getBottom() - 18.0f),
+                            static_cast<int> (kr.getWidth()), 12,
+                            juce::Justification::centred);
+            }
 
             ++whiteIdx;
         }
@@ -118,7 +139,7 @@ public:
 
         // Draw black keys on top
         whiteIdx = 0;
-        for (int note = kLowestNote; note <= kHighestNote; ++note)
+        for (int note = lowestVisibleNote; note <= highestVisibleNote; ++note)
         {
             if (! isBlackKey (note))
             {
@@ -126,44 +147,56 @@ public:
                 continue;
             }
 
-            // Black key sits between previous white key (whiteIdx - 1) and next white key (whiteIdx)
             const float boundaryX = keysArea.getX() + static_cast<float> (whiteIdx) * whiteW;
             const float bx = boundaryX - blackW * 0.5f;
             const juce::Rectangle<float> br (bx, keysArea.getY(), blackW, blackH);
             const bool down = keyboardState.isNoteOnForChannels (0xffff, note);
 
-            // Drop shadow onto white keys
             g.setColour (juce::Colours::black.withAlpha (0.45f));
-            g.fillRoundedRectangle (br.translated (1.2f, 2.0f), 1.5f);
+            g.fillRoundedRectangle (br.translated (1.2f, 2.0f), 1.8f);
 
-            // Ebony key body
             juce::ColourGradient bg (down ? juce::Colour (0xff453928) : juce::Colour (0xff2c2a27),
                                      br.getX(), br.getY(),
                                      down ? juce::Colour (0xff201a12) : juce::Colour (0xff0e0d0c),
                                      br.getX(), br.getBottom(), false);
             g.setGradientFill (bg);
-            g.fillRoundedRectangle (br, 1.5f);
+            g.fillRoundedRectangle (br, 1.8f);
 
-            // Specular highlight on top face
-            const auto innerFace = br.reduced (1.4f, 1.8f).withTrimmedBottom (down ? 3.0f : 6.0f);
+            const auto innerFace = br.reduced (1.6f, 2.0f).withTrimmedBottom (down ? 3.5f : 7.0f);
             g.setColour (down ? juce::Colour (0xffd4ab68).withAlpha (0.40f) : juce::Colours::white.withAlpha (0.12f));
-            g.fillRoundedRectangle (innerFace, 1.0f);
+            g.fillRoundedRectangle (innerFace, 1.2f);
 
             g.setColour (juce::Colours::black);
-            g.drawRoundedRectangle (br, 1.5f, 0.8f);
+            g.drawRoundedRectangle (br, 1.8f, 0.9f);
         }
 
         // Keybed underside shadow over hardwood floor
         g.setColour (juce::Colours::black.withAlpha (0.75f));
         g.fillRect (bounds.getX(), keybedBottom, bounds.getWidth(), 4.0f);
 
-        // Draw 3 realistic brass pedals centered at bottom
         drawPedals (g, floorRect);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto pos = e.position;
+        const float cheekW = 20.0f;
+        const float keybedBottom = static_cast<float> (getHeight()) - 46.0f;
+
+        if (pos.y < keybedBottom)
+        {
+            if (pos.x < cheekW)
+            {
+                shiftOctave (-1);
+                return;
+            }
+            if (pos.x > static_cast<float> (getWidth()) - cheekW)
+            {
+                shiftOctave (+1);
+                return;
+            }
+        }
+
         if (const int pedal = hitTestPedal (pos); pedal >= 0)
         {
             if (onPedalClicked != nullptr)
@@ -179,10 +212,10 @@ public:
         }
 
         const int note = hitTestNote (pos);
-        if (note >= kLowestNote)
+        if (note >= lowestVisibleNote)
         {
             mouseActiveNote = note;
-            const float relY = juce::jlimit (0.25f, 1.0f, pos.y / juce::jmax (1.0f, static_cast<float> (getHeight()) - 46.0f));
+            const float relY = juce::jlimit (0.25f, 1.0f, pos.y / juce::jmax (1.0f, keybedBottom));
             keyboardState.noteOn (1, note, relY);
             repaint();
         }
@@ -196,11 +229,11 @@ public:
         const int note = hitTestNote (e.position);
         if (note != mouseActiveNote)
         {
-            if (mouseActiveNote >= kLowestNote)
+            if (mouseActiveNote >= lowestVisibleNote)
                 keyboardState.noteOff (1, mouseActiveNote, 0.5f);
 
             mouseActiveNote = note;
-            if (mouseActiveNote >= kLowestNote)
+            if (mouseActiveNote >= lowestVisibleNote)
                 keyboardState.noteOn (1, mouseActiveNote, 0.78f);
 
             repaint();
@@ -209,7 +242,7 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override
     {
-        if (mouseActiveNote >= kLowestNote)
+        if (mouseActiveNote >= lowestVisibleNote)
         {
             keyboardState.noteOff (1, mouseActiveNote, 0.5f);
             mouseActiveNote = -1;
@@ -222,6 +255,27 @@ private:
     {
         const int pc = midiNote % 12;
         return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+    }
+
+    int countWhiteKeys() const noexcept
+    {
+        int count = 0;
+        for (int n = lowestVisibleNote; n <= highestVisibleNote; ++n)
+        {
+            if (! isBlackKey (n))
+                ++count;
+        }
+        return count;
+    }
+
+    void shiftOctave (int deltaOctaves)
+    {
+        const int shift = deltaOctaves * 12;
+        const int newLo = juce::jlimit (24, 60, lowestVisibleNote + shift); // C1..C4
+        const int span = highestVisibleNote - lowestVisibleNote;
+        lowestVisibleNote = newLo;
+        highestVisibleNote = juce::jmin (kMaxMidiNote, newLo + span);
+        repaint();
     }
 
     void computePedalRects (juce::Rectangle<float> floorRect, std::array<juce::Rectangle<float>, 3>& outRects) const
@@ -244,7 +298,6 @@ private:
         const std::array<bool, 3> states { softDown, sostenutoDown, sustainDown };
         const std::array<const char*, 3> labels { "SOFT", "SOST", "SUSTAIN" };
 
-        // Lyre box behind pedals
         const float lyreW = 112.0f;
         g.setColour (juce::Colour (0xff0d0a08));
         g.fillRoundedRectangle (floorRect.getCentreX() - lyreW * 0.5f, floorRect.getY(), lyreW, 14.0f, 3.0f);
@@ -254,11 +307,9 @@ private:
             const bool down = states[i];
             auto r = rects[i].translated (0.0f, down ? 3.5f : 0.0f);
 
-            // Pedal shadow on floor
             g.setColour (juce::Colours::black.withAlpha (0.65f));
             g.fillEllipse (r.getX() - 2.0f, r.getBottom() - 4.0f, r.getWidth() + 4.0f, 8.0f);
 
-            // Brass pedal shaft & spoon
             juce::Path p;
             const float midX = r.getCentreX();
             p.startNewSubPath (midX - 3.5f, r.getY());
@@ -307,25 +358,25 @@ private:
     int hitTestNote (juce::Point<float> pos) const
     {
         const auto bounds = getLocalBounds().toFloat();
+        const float cheekW = 20.0f;
         const float pedalZoneHeight = 46.0f;
         const float feltStripHeight = 7.0f;
         const float keybedBottom = bounds.getBottom() - pedalZoneHeight;
-        const juce::Rectangle<float> keysArea (bounds.getX() + 14.0f, bounds.getY() + feltStripHeight,
-                                                 bounds.getWidth() - 28.0f, keybedBottom - bounds.getY() - feltStripHeight);
+        const juce::Rectangle<float> keysArea (bounds.getX() + cheekW, bounds.getY() + feltStripHeight,
+                                                 bounds.getWidth() - cheekW * 2.0f, keybedBottom - bounds.getY() - feltStripHeight);
 
         if (! keysArea.contains (pos))
             return -1;
 
-        constexpr int kNumWhiteKeys = 52;
-        const float whiteW = keysArea.getWidth() / static_cast<float> (kNumWhiteKeys);
-        const float blackW = whiteW * 0.62f;
-        const float blackH = keysArea.getHeight() * 0.62f;
+        const int numWhiteKeys = countWhiteKeys();
+        const float whiteW = keysArea.getWidth() / static_cast<float> (numWhiteKeys);
+        const float blackW = whiteW * 0.60f;
+        const float blackH = keysArea.getHeight() * 0.61f;
 
-        // Check black keys first
         if (pos.y <= keysArea.getY() + blackH)
         {
             int whiteIdx = 0;
-            for (int note = kLowestNote; note <= kHighestNote; ++note)
+            for (int note = lowestVisibleNote; note <= highestVisibleNote; ++note)
             {
                 if (! isBlackKey (note))
                 {
@@ -339,9 +390,8 @@ private:
             }
         }
 
-        // Then white keys
         int whiteIdx = 0;
-        for (int note = kLowestNote; note <= kHighestNote; ++note)
+        for (int note = lowestVisibleNote; note <= highestVisibleNote; ++note)
         {
             if (isBlackKey (note))
                 continue;
@@ -355,6 +405,8 @@ private:
     }
 
     juce::MidiKeyboardState& keyboardState;
+    int lowestVisibleNote = 36;  // C2 (61 keys C2..C7 = spacious realistic proportions)
+    int highestVisibleNote = 96; // C7
     int mouseActiveNote = -1;
     bool softDown = false;
     bool sostenutoDown = false;
