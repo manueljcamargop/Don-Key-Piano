@@ -190,6 +190,41 @@ bool testRealUprightKwBankIfPresent()
     std::cout << "[PASS] testRealUprightKwBankIfPresent (regions=" << bank->regions.size() << ", rms=" << rms << ")\n";
     return true;
 }
+
+bool testRealSalamanderBankIfPresent()
+{
+    const auto salSfz = SampleBankLoader::findSampleBankSfz (PianoModel::SalamanderGrand);
+    if (! salSfz.existsAsFile())
+    {
+        std::cout << "[SKIP] testRealSalamanderBankIfPresent (SalamanderGrandPiano not downloaded yet)\n";
+        return true;
+    }
+
+    std::string err;
+    auto bank = SampleBankLoader::loadFromSfz (salSfz, "Salamander Grand V3", "CC-BY 3.0", nullptr, &err);
+    REQUIRE (bank != nullptr);
+    REQUIRE (bank->isValid());
+    REQUIRE (bank->regions.size() >= 600);
+    REQUIRE (! bank->cc64Regions.empty());
+
+    PianoEngine engine;
+    engine.prepare (48000.0, 512, 2);
+    engine.setPendingBank (bank.get());
+
+    juce::AudioBuffer<float> out (2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::controllerEvent (1, 64, 127), 0);
+    midi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (105)), 0);
+    midi.addEvent (juce::MidiMessage::noteOn (1, 64, static_cast<juce::uint8> (95)), 0);
+    midi.addEvent (juce::MidiMessage::noteOn (1, 67, static_cast<juce::uint8> (100)), 0);
+    engine.process (out, midi);
+
+    const float rms = out.getRMSLevel (0, 0, 512);
+    REQUIRE (rms > 0.005f);
+    std::cout << "[PASS] testRealSalamanderBankIfPresent (regions=" << bank->regions.size()
+              << ", cc64Regions=" << bank->cc64Regions.size() << ", rms=" << rms << ")\n";
+    return true;
+}
 } // namespace
 
 int main()
@@ -198,6 +233,7 @@ int main()
     if (! testSfzParserCascading()) return 1;
     if (! testEngineAudioAndSustainPedal()) return 1;
     if (! testRealUprightKwBankIfPresent()) return 1;
+    if (! testRealSalamanderBankIfPresent()) return 1;
     std::cout << "All Don-Key Piano engine tests passed.\n";
     return 0;
 }

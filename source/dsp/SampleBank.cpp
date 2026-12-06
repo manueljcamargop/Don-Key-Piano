@@ -106,6 +106,14 @@ std::shared_ptr<SampleBank> SampleBankLoader::loadFromSfz (
         const size_t regionIndex = bank->regions.size();
         bank->regions.push_back (LoadedRegion { region, asset });
 
+        if (region.onLocc64 >= 0 || region.onHicc64 >= 0)
+        {
+            bank->cc64Regions.push_back (regionIndex);
+        }
+
+        if (region.lokey < 0 || region.hikey < 0)
+            continue;
+
         const int lo = std::clamp (region.lokey, 0, 127);
         const int hi = std::clamp (region.hikey, lo, 127);
 

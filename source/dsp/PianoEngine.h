@@ -113,7 +113,7 @@ private:
     void handleMidiEvent (const juce::MidiMessage& msg);
     void handleNoteOn (int midiNote, int velocity);
     void handleNoteOff (int midiNote);
-    void handleSustainPedal (bool down);
+    void handleSustainPedal (int ccValue);
     void handleSostenutoPedal (bool down);
     void handleAllNotesOff();
 

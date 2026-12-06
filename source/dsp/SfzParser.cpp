@@ -85,11 +85,19 @@ void applyOpcode (SfzRegion& region, const std::string& key, const std::string& 
     }
     else if (k == "lokey")
     {
-        region.lokey = SfzParser::parseMidiNote (v, 0);
+        const auto trimmed = trimCopy (v);
+        if (trimmed == "-1")
+            region.lokey = -1;
+        else
+            region.lokey = SfzParser::parseMidiNote (v, 0);
     }
     else if (k == "hikey")
     {
-        region.hikey = SfzParser::parseMidiNote (v, 127);
+        const auto trimmed = trimCopy (v);
+        if (trimmed == "-1")
+            region.hikey = -1;
+        else
+            region.hikey = SfzParser::parseMidiNote (v, 127);
     }
     else if (k == "pitch_keycenter")
     {
@@ -214,6 +222,14 @@ void applyOpcode (SfzRegion& region, const std::string& key, const std::string& 
     else if (k == "off_by")
     {
         region.offBy = static_cast<int> (parseInt64Safe (v, 0));
+    }
+    else if (k == "on_locc64")
+    {
+        region.onLocc64 = static_cast<int> (std::clamp<int64_t> (parseInt64Safe (v, -1), 0, 127));
+    }
+    else if (k == "on_hicc64")
+    {
+        region.onHicc64 = static_cast<int> (std::clamp<int64_t> (parseInt64Safe (v, 127), 0, 127));
     }
     else if (k == "fil_type")
     {

@@ -76,6 +76,9 @@ struct SfzRegion
     int group = 0;
     int offBy = 0;
 
+    int onLocc64 = -1;
+    int onHicc64 = -1;
+
     FilterType filterType = FilterType::None;
     float cutoffHz = 20000.0f;
     float resonanceDb = 0.0f;

@@ -345,7 +345,7 @@ void PianoEngine::handleMidiEvent (const juce::MidiMessage& msg)
         const int cc = msg.getControllerNumber();
         const int val = msg.getControllerValue();
         if (cc == 64)
-            handleSustainPedal (val >= 64);
+            handleSustainPedal (val);
         else if (cc == 66)
             handleSostenutoPedal (val >= 64);
         else if (cc == 67)
@@ -441,14 +441,32 @@ void PianoEngine::handleNoteOff (int midiNote)
     }
 }
 
-void PianoEngine::handleSustainPedal (bool down)
+void PianoEngine::handleSustainPedal (int ccValue)
 {
-    if (sustainPedalDown == down)
-        return;
-
+    const bool down = (ccValue >= 64);
+    const bool stateChanged = (sustainPedalDown != down);
     sustainPedalDown = down;
 
-    if (! down)
+    if (stateChanged && activeBank != nullptr && ! activeBank->cc64Regions.empty() && params.releaseNoiseLevel > 0.001f)
+    {
+        std::uniform_real_distribution<float> randDist (0.0f, 1.0f);
+        const float r = randDist (rng);
+
+        for (const size_t regIdx : activeBank->cc64Regions)
+        {
+            const auto& reg = activeBank->regions[regIdx];
+            const int lo = (reg.sfz.onLocc64 >= 0) ? reg.sfz.onLocc64 : 0;
+            const int hi = (reg.sfz.onHicc64 >= 0) ? reg.sfz.onHicc64 : 127;
+            if (ccValue < lo || ccValue > hi)
+                continue;
+            if (r < reg.sfz.lorand || r >= reg.sfz.hirand)
+                continue;
+
+            triggerRegion (*activeBank, reg, reg.sfz.pitchKeycenter, 100, true, params.releaseNoiseLevel);
+        }
+    }
+
+    if (stateChanged && ! down)
     {
         for (auto& v : voices)
         {

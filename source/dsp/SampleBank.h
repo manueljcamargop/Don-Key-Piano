@@ -41,6 +41,7 @@ struct SampleBank
     // Pre-indexed region indices per MIDI note [0..127] for lock-free O(1) audio-thread lookup
     std::array<std::vector<size_t>, 128> attackByNote;
     std::array<std::vector<size_t>, 128> releaseByNote;
+    std::vector<size_t> cc64Regions;
 
     bool isValid() const noexcept { return ! regions.empty(); }
 };
