@@ -1,0 +1,26 @@
+# Build outputs & IDEs
+build/
+build-*/
+cmake-build-*/
+out/
+.vs/
+.vscode/
+.idea/
+*.xcworkspace
+*.xcodeproj
+.DS_Store
+Thumbs.db
+
+# Downloaded third-party frameworks & large sample banks
+# (Use scripts/download_samples.sh or CMake FetchContent)
+third_party/JUCE/
+assets/samples/*
+!assets/samples/.gitkeep
+*.wav
+*.flac
+*.ogg
+*.aiff
+*.7z
+*.tar.gz
+*.tar.xz
+*.zip
