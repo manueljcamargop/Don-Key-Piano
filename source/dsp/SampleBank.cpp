@@ -168,9 +168,11 @@ std::vector<juce::File> SampleBankLoader::getSampleSearchRoots()
     roots.push_back (userMusic.getChildFile ("DonKeyPiano").getChildFile ("Samples"));
 
     const auto userAppData = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+    roots.push_back (userAppData.getChildFile ("Application Support").getChildFile ("DonKeyPiano").getChildFile ("Samples"));
     roots.push_back (userAppData.getChildFile ("DonKeyPiano").getChildFile ("Samples"));
 
     const auto commonAppData = juce::File::getSpecialLocation (juce::File::commonApplicationDataDirectory);
+    roots.push_back (commonAppData.getChildFile ("Application Support").getChildFile ("DonKeyPiano").getChildFile ("Samples"));
     roots.push_back (commonAppData.getChildFile ("DonKeyPiano").getChildFile ("Samples"));
 
 #ifdef DONKEY_DEV_SAMPLES_DIR
