@@ -237,9 +237,9 @@ void DonKeyPianoEditor::paint (juce::Graphics& g)
         g.setColour (ui::Palette::textPrimary);
         g.drawText ("DON-KEY PIANO", 48, headerBounds.getY(), 170, headerBounds.getHeight(), juce::Justification::centredLeft);
 
-        g.setFont (juce::FontOptions (12.0f));
+        g.setFont (juce::FontOptions (11.5f));
         g.setColour (ui::Palette::goldMuted);
-        g.drawText ("VST3", 206, headerBounds.getY() + 2, 48, headerBounds.getHeight(), juce::Justification::centredLeft);
+        g.drawText (juce::String ("VST3 v") + JucePlugin_VersionString, 206, headerBounds.getY() + 2, 86, headerBounds.getHeight(), juce::Justification::centredLeft);
     }
 
     // Center Piano Harp Artwork
@@ -432,7 +432,7 @@ void DonKeyPianoEditor::resized()
     // Header (64px)
     headerBounds = area.removeFromTop (64);
     auto hdrInner = headerBounds.reduced (10, 6);
-    hdrInner.removeFromLeft (255); // Space for logo & DON-KEY PIANO VST3
+    hdrInner.removeFromLeft (280); // Space for logo & DON-KEY PIANO VST3 v0.2.0
 
     auto rightHdr = hdrInner.removeFromRight (235);
     meterBounds = rightHdr.removeFromRight (168).reduced (6, 8);
