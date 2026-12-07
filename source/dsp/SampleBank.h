@@ -54,7 +54,8 @@ public:
         const std::string& bankName,
         const std::string& licenseInfo,
         const std::atomic<bool>* cancelFlag = nullptr,
-        std::string* outError = nullptr);
+        std::string* outError = nullptr,
+        std::atomic<float>* progressOut = nullptr);
 
     static juce::File findSampleBankSfz (PianoModel model);
     static std::vector<juce::File> getSampleSearchRoots();
@@ -72,6 +73,7 @@ public:
     std::shared_ptr<const SampleBank> getCurrentBank() const;
     std::string getStatusText() const;
     bool isLoading() const noexcept { return loadingFlag.load(); }
+    float getLoadProgress() const noexcept { return loadProgress.load (std::memory_order_relaxed); }
 
     void setOnLoadedCallback (OnLoadedCallback cb);
 
@@ -90,6 +92,7 @@ private:
     std::atomic<uint64_t> requestedGeneration { 0 };
     std::atomic<bool> cancelCurrent { false };
     std::atomic<bool> loadingFlag { false };
+    std::atomic<float> loadProgress { 1.0f };
 
     mutable juce::CriticalSection stateLock;
     std::shared_ptr<const SampleBank> currentBank;

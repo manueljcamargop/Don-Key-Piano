@@ -69,12 +69,16 @@ private:
     float meterR = 0.0f;
     float midiMeter = 0.0f;
     int lastVoiceCount = -1;
+    bool isLoadingSamples = false;
+    float loadProgress = 1.0f;
+    int lastLoadPct = -1;
 
     juce::Rectangle<int> headerBounds;
     juce::Rectangle<int> leftPanelBounds;
     juce::Rectangle<int> rightPanelBounds;
     juce::Rectangle<int> harpBounds;
     juce::Rectangle<int> meterBounds;
+    juce::Rectangle<int> footerProgressBounds;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 

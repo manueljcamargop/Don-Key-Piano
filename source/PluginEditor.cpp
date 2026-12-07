@@ -283,6 +283,48 @@ void DonKeyPianoEditor::paint (juce::Graphics& g)
         g.setColour (ui::Palette::goldMuted.withAlpha (0.65f));
         g.fillRoundedRectangle (fallboard.getCentreX() - 26.0f, fallboard.getY() + 2.5f, 52.0f, 5.0f, 1.5f);
 
+        // Loading percentage overlay meter while decoding samples
+        if (isLoadingSamples)
+        {
+            const float prog = juce::jlimit (0.0f, 1.0f, loadProgress);
+            const int pct = juce::jlimit (0, 100, static_cast<int> (std::round (prog * 100.0f)));
+
+            const auto card = harpF.withSizeKeepingCentre (juce::jmin (360.0f, harpF.getWidth() - 28.0f), 58.0f);
+            g.setColour (juce::Colour (0xff0d0c0a).withAlpha (0.86f));
+            g.fillRoundedRectangle (card, 8.0f);
+            g.setColour (ui::Palette::goldMuted.withAlpha (0.85f));
+            g.drawRoundedRectangle (card, 8.0f, 1.2f);
+
+            auto inner = card.reduced (14.0f, 9.0f);
+            auto textRow = inner.removeFromTop (20.0f);
+
+            g.setFont (juce::FontOptions (12.5f, juce::Font::bold));
+            g.setColour (ui::Palette::textPrimary);
+            g.drawText (juce::String::fromUTF8 ("Cargando librería de sonidos..."),
+                        textRow.withTrimmedRight (52.0f).toNearestInt(), juce::Justification::centredLeft);
+
+            g.setFont (juce::FontOptions (13.5f, juce::Font::bold));
+            g.setColour (ui::Palette::goldAccent);
+            g.drawText (juce::String (pct) + "%",
+                        textRow.removeFromRight (52.0f).toNearestInt(), juce::Justification::centredRight);
+
+            inner.removeFromTop (6.0f);
+            const auto barTrack = inner.withHeight (10.0f);
+            g.setColour (juce::Colour (0xff1f1c17));
+            g.fillRoundedRectangle (barTrack, 5.0f);
+            g.setColour (ui::Palette::borderSubtle);
+            g.drawRoundedRectangle (barTrack, 5.0f, 0.8f);
+
+            if (prog > 0.005f)
+            {
+                const auto fillRect = barTrack.withWidth (juce::jmax (10.0f, barTrack.getWidth() * prog)).reduced (1.0f);
+                juce::ColourGradient barGrad (juce::Colour (0xffa98245), fillRect.getX(), fillRect.getY(),
+                                              juce::Colour (0xfff0cc84), fillRect.getRight(), fillRect.getY(), false);
+                g.setGradientFill (barGrad);
+                g.fillRoundedRectangle (fillRect, 4.0f);
+            }
+        }
+
         g.restoreState();
     }
 
@@ -312,10 +354,26 @@ void DonKeyPianoEditor::paint (juce::Graphics& g)
     // Meters in header right
     drawMeters (g, meterBounds.toFloat());
 
-    // Footer bar separator
+    // Footer bar separator & compact loading meter
     const float footerTop = static_cast<float> (getHeight() - 22);
     g.setColour (ui::Palette::borderSubtle.withAlpha (0.6f));
     g.drawLine (0.0f, footerTop, static_cast<float> (getWidth()), footerTop, 1.0f);
+
+    if (isLoadingSamples && ! footerProgressBounds.isEmpty())
+    {
+        const auto track = footerProgressBounds.toFloat().reduced (2.0f, 5.0f);
+        g.setColour (juce::Colour (0xff0e0d0b));
+        g.fillRoundedRectangle (track, 4.0f);
+        g.setColour (ui::Palette::borderSubtle);
+        g.drawRoundedRectangle (track, 4.0f, 0.8f);
+
+        const float prog = juce::jlimit (0.0f, 1.0f, loadProgress);
+        if (prog > 0.01f)
+        {
+            g.setColour (ui::Palette::goldAccent);
+            g.fillRoundedRectangle (track.withWidth (juce::jmax (6.0f, track.getWidth() * prog)).reduced (1.0f), 3.0f);
+        }
+    }
 }
 
 void DonKeyPianoEditor::drawMeters (juce::Graphics& g, juce::Rectangle<float> area) const
@@ -367,7 +425,8 @@ void DonKeyPianoEditor::resized()
 
     // Footer (22px)
     auto footer = area.removeFromBottom (22).reduced (10, 2);
-    creditsLabel.setBounds (footer.removeFromRight (440));
+    creditsLabel.setBounds (footer.removeFromRight (400));
+    footerProgressBounds = footer.removeFromRight (110);
     statusLabel.setBounds (footer);
 
     // Header (64px)
@@ -492,15 +551,29 @@ void DonKeyPianoEditor::timerCallback()
                                   audioProcessor.isSustainDown());
     pianoKeyboard.refreshNoteStates();
 
+    const bool loadingNow = audioProcessor.isSampleLoading();
+    const float progressNow = audioProcessor.getSampleLoadProgress();
+    const int pctNow = juce::jlimit (0, 100, static_cast<int> (std::round (progressNow * 100.0f)));
+    const bool loadingChanged = (loadingNow != isLoadingSamples) || (loadingNow && pctNow != lastLoadPct);
+
+    isLoadingSamples = loadingNow;
+    loadProgress = progressNow;
+    lastLoadPct = loadingNow ? pctNow : -1;
+
     const int voices = audioProcessor.getActiveVoiceCount();
-    statusLabel.setText (audioProcessor.getSampleStatusText()
-                         + "  |  Voces activas: " + juce::String (voices),
-                         juce::dontSendNotification);
+    const juce::String statusText = loadingNow
+        ? (audioProcessor.getSampleStatusText() + "  (" + juce::String (pctNow) + "%)")
+        : (audioProcessor.getSampleStatusText() + "  |  Voces activas: " + juce::String (voices));
+
+    statusLabel.setText (statusText, juce::dontSendNotification);
     creditsLabel.setText (juce::String::fromUTF8 ("Créditos: ") + audioProcessor.getActiveBankLicense(),
                           juce::dontSendNotification);
 
     repaint (meterBounds);
-    if (voices != lastVoiceCount)
+    if (loadingChanged)
+        repaint (footerProgressBounds);
+
+    if (voices != lastVoiceCount || loadingChanged)
     {
         lastVoiceCount = voices;
         repaint (harpBounds);

@@ -109,9 +109,11 @@ bool testEngineAudioAndSustainPedal()
     sfzFile.replaceWithText ("<group>\nampeg_release=0.05\n<region>\nlokey=60 hikey=72 pitch_keycenter=69 sample=A4.wav\n");
 
     std::string err;
-    auto bank = SampleBankLoader::loadFromSfz (sfzFile, "Test Piano", "CC0", nullptr, &err);
+    std::atomic<float> loadProg { 0.0f };
+    auto bank = SampleBankLoader::loadFromSfz (sfzFile, "Test Piano", "CC0", nullptr, &err, &loadProg);
     REQUIRE (bank != nullptr);
     REQUIRE (bank->isValid());
+    REQUIRE (loadProg.load() >= 0.99f);
 
     PianoEngine engine;
     engine.prepare (sr, 512, 2);

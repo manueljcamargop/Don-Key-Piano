@@ -59,6 +59,7 @@ add_library(DonKeyEngine STATIC
 )
 
 target_include_directories(DonKeyEngine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/source")
+set_target_properties(DonKeyEngine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(DonKeyEngine PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0

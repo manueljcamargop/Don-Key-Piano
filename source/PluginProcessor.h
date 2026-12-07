@@ -50,6 +50,7 @@ public:
     juce::String getSampleStatusText() const;
     juce::String getActiveBankLicense() const;
     bool isSampleLoading() const noexcept { return sampleManager.isLoading(); }
+    float getSampleLoadProgress() const noexcept { return sampleManager.getLoadProgress(); }
     int getActiveVoiceCount() const noexcept { return engine.getActiveVoiceCount(); }
     bool isSustainDown() const noexcept { return engine.isSustainPedalDown(); }
     bool isSostenutoDown() const noexcept { return engine.isSostenutoPedalDown(); }

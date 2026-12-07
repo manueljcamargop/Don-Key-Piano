@@ -58,8 +58,12 @@ std::shared_ptr<SampleBank> SampleBankLoader::loadFromSfz (
     const std::string& bankName,
     const std::string& licenseInfo,
     const std::atomic<bool>* cancelFlag,
-    std::string* outError)
+    std::string* outError,
+    std::atomic<float>* progressOut)
 {
+    if (progressOut != nullptr)
+        progressOut->store (0.02f, std::memory_order_relaxed);
+
     const auto parsed = SfzParser::parseFile (sfzFile);
     if (! parsed.success)
     {
@@ -67,6 +71,9 @@ std::shared_ptr<SampleBank> SampleBankLoader::loadFromSfz (
             *outError = parsed.errorMessage;
         return nullptr;
     }
+
+    if (progressOut != nullptr)
+        progressOut->store (0.05f, std::memory_order_relaxed);
 
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
@@ -79,10 +86,18 @@ std::shared_ptr<SampleBank> SampleBankLoader::loadFromSfz (
     std::unordered_map<std::string, std::shared_ptr<const SampleAsset>> assetCache;
     assetCache.reserve (parsed.regions.size());
 
+    const size_t totalRegions = parsed.regions.size();
+    size_t processedCount = 0;
+
     for (const auto& region : parsed.regions)
     {
         if (cancelFlag != nullptr && cancelFlag->load())
             return nullptr;
+
+        ++processedCount;
+        const float prog = 0.05f + 0.95f * (static_cast<float> (processedCount) / static_cast<float> (totalRegions));
+        if (progressOut != nullptr)
+            progressOut->store (prog, std::memory_order_relaxed);
 
         if (! region.sampleFile.existsAsFile())
             continue;
@@ -289,6 +304,7 @@ void AsyncSampleBankManager::run()
 
         lastHandledGen = req.generation;
         cancelCurrent.store (false);
+        loadProgress.store (0.0f, std::memory_order_relaxed);
         loadingFlag.store (true);
 
         std::string bankName = "Custom SFZ";
@@ -333,6 +349,7 @@ void AsyncSampleBankManager::run()
             if (cached != nullptr)
             {
                 loaded = std::const_pointer_cast<SampleBank> (cached);
+                loadProgress.store (1.0f, std::memory_order_relaxed);
                 status = "Loaded " + bankName + " (" + std::to_string (loaded->regions.size()) + " regions, cached)";
             }
             else
@@ -343,9 +360,10 @@ void AsyncSampleBankManager::run()
                 }
 
                 std::string errorMsg;
-                loaded = SampleBankLoader::loadFromSfz (sfzFile, bankName, licenseInfo, &cancelCurrent, &errorMsg);
+                loaded = SampleBankLoader::loadFromSfz (sfzFile, bankName, licenseInfo, &cancelCurrent, &errorMsg, &loadProgress);
                 if (loaded != nullptr)
                 {
+                    loadProgress.store (1.0f, std::memory_order_relaxed);
                     status = "Loaded " + bankName + " (" + std::to_string (loaded->regions.size()) + " regions)";
                 }
                 else if (cancelCurrent.load())
