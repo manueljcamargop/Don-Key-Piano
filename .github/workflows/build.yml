@@ -58,6 +58,12 @@ jobs:
       - name: Run Engine Unit Tests
         run: ctest --test-dir build --build-config Release --output-on-failure
 
+      - name: Download Piano Samples for Full Windows Installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          ./scripts/download_samples.sh assets/samples
+
       - name: Build Windows Installer (.exe)
         if: runner.os == 'Windows'
         shell: bash
@@ -69,6 +75,7 @@ jobs:
           "$ISCC" //Q "//DAppVersion=$VERSION" \
             "//DVst3Dir=$GITHUB_WORKSPACE\\build\\DonKeyPiano_artefacts\\Release\\VST3" \
             "//DStandaloneDir=$GITHUB_WORKSPACE\\build\\DonKeyPiano_artefacts\\Release\\Standalone" \
+            "//DSamplesDir=$GITHUB_WORKSPACE\\assets\\samples" \
             "//DRootDir=$GITHUB_WORKSPACE" \
             "//DOutputDir=$GITHUB_WORKSPACE\\dist" \
             installer/DonKeyPiano.iss

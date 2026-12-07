@@ -3,13 +3,18 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 New-Item -ItemType Directory -Force -Path $SamplesDir | Out-Null
 
 $uprightArchive = Join-Path $SamplesDir "UprightPianoKW.7z"
 $salamanderArchive = Join-Path $SamplesDir "SalamanderGrandPiano.tar.gz"
 
 Write-Host "Downloading FreePats Upright Piano KW (CC0 1.0)..."
-Invoke-WebRequest -Uri "https://freepats.zenvoid.org/Piano/UprightPianoKW/UprightPianoKW-SFZ+FLAC-20220221.7z" -OutFile $uprightArchive
+if (Get-Command "curl.exe" -ErrorAction SilentlyContinue) {
+    & curl.exe -fL -A "DonKeyPiano/1.0" -o $uprightArchive "https://freepats.zenvoid.org/Piano/UprightPianoKW/UprightPianoKW-SFZ+FLAC-20220221.7z"
+} else {
+    Invoke-WebRequest -Uri "https://freepats.zenvoid.org/Piano/UprightPianoKW/UprightPianoKW-SFZ+FLAC-20220221.7z" -OutFile $uprightArchive
+}
 
 if (Get-Command "7z" -ErrorAction SilentlyContinue) {
     & 7z x -y "-o$SamplesDir" $uprightArchive | Out-Null
@@ -21,7 +26,11 @@ if (Get-Command "7z" -ErrorAction SilentlyContinue) {
 Remove-Item $uprightArchive -Force
 
 Write-Host "Downloading Salamander Grand Piano V3 SFZ+FLAC (CC-BY 3.0)..."
-Invoke-WebRequest -Uri "https://freepats.zenvoid.org/Piano/SalamanderGrandPiano/SalamanderGrandPiano-SFZ+FLAC-V3+20200602.tar.gz" -OutFile $salamanderArchive
+if (Get-Command "curl.exe" -ErrorAction SilentlyContinue) {
+    & curl.exe -fL -A "DonKeyPiano/1.0" -o $salamanderArchive "https://freepats.zenvoid.org/Piano/SalamanderGrandPiano/SalamanderGrandPiano-SFZ+FLAC-V3+20200602.tar.gz"
+} else {
+    Invoke-WebRequest -Uri "https://freepats.zenvoid.org/Piano/SalamanderGrandPiano/SalamanderGrandPiano-SFZ+FLAC-V3+20200602.tar.gz" -OutFile $salamanderArchive
+}
 & tar -xzf $salamanderArchive -C $SamplesDir
 Remove-Item $salamanderArchive -Force
 

@@ -16,6 +16,8 @@ if command -v 7z >/dev/null 2>&1; then
   7z x -y -o"$SAMPLES_DIR" "$SAMPLES_DIR/UprightPianoKW.7z"
 elif command -v 7zz >/dev/null 2>&1; then
   7zz x -y -o"$SAMPLES_DIR" "$SAMPLES_DIR/UprightPianoKW.7z"
+elif [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+  "/c/Program Files/7-Zip/7z.exe" x -y -o"$SAMPLES_DIR" "$SAMPLES_DIR/UprightPianoKW.7z"
 else
   echo "Error: 7z/7zz is required to extract UprightPianoKW.7z" >&2
   exit 1
