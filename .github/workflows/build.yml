@@ -3,6 +3,7 @@ name: Build Don-Key Piano (macOS, Windows, Linux)
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -57,6 +58,22 @@ jobs:
       - name: Run Engine Unit Tests
         run: ctest --test-dir build --build-config Release --output-on-failure
 
+      - name: Build Windows Installer (.exe)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          VERSION=$(sed -nE 's/^project\(DonKeyPiano VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$ISCC" ]; then choco install innosetup -y --no-progress; fi
+          mkdir -p dist
+          "$ISCC" //Q "//DAppVersion=$VERSION" \
+            "//DVst3Dir=$GITHUB_WORKSPACE\\build\\DonKeyPiano_artefacts\\Release\\VST3" \
+            "//DStandaloneDir=$GITHUB_WORKSPACE\\build\\DonKeyPiano_artefacts\\Release\\Standalone" \
+            "//DRootDir=$GITHUB_WORKSPACE" \
+            "//DOutputDir=$GITHUB_WORKSPACE\\dist" \
+            installer/DonKeyPiano.iss
+          ls -lh dist
+
       - name: Package VST3 Artifact
         shell: bash
         run: |
@@ -64,7 +81,7 @@ jobs:
           find build -name "*.vst3" -maxdepth 6 -exec cp -R {} dist/ \;
           cp CREDITS.md LICENSE README.md dist/
 
-      - name: Upload VST3 Artifact
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: DonKeyPiano-${{ matrix.name }}
