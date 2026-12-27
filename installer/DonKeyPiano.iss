@@ -25,11 +25,15 @@ AppId={{9E5B2D41-7C38-4E9B-812A-4D4B506E0200}
 AppName=Don-Key Piano
 AppVersion={#AppVersion}
 AppVerName=Don-Key Piano {#AppVersion} (Full)
-AppPublisher=Manuel Camargo (Don-Key)
+AppPublisher=Don-Key Audio (Manuel Camargo)
 AppPublisherURL=https://github.com/manueljcamargop/Don-Key-Piano
 DefaultDirName={commonpf64}\Don-Key\Don-Key Piano
 DefaultGroupName=Don-Key Piano
+DisableDirPage=yes
+DirExistsWarning=no
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
+DisableReadyPage=no
 LicenseFile={#RootDir}\LICENSE
 OutputDir={#OutputDir}
 OutputBaseFilename=Don-Key Piano {#AppVersion} (Windows x64) Instalador
@@ -40,6 +44,11 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 WizardStyle=modern
 UninstallDisplayName=Don-Key Piano {#AppVersion} (VST3 / Standalone)
+UninstallFilesDir={commonpf64}\Don-Key\Don-Key Piano
+VersionInfoCompany=Don-Key Audio
+VersionInfoDescription=Instalador de Don-Key Piano
+VersionInfoProductName=Don-Key Piano
+VersionInfoProductVersion={#AppVersion}
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
