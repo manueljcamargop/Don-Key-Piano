@@ -24,3 +24,7 @@ assets/samples/*
 *.tar.gz
 *.tar.xz
 *.zip
+
+# Python bytecode caches
+__pycache__/
+*.pyc
