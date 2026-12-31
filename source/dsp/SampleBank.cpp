@@ -201,6 +201,7 @@ juce::File SampleBankLoader::findSampleBankSfz (PianoModel model)
             "Accurate-Salamander"
         };
         const juce::StringArray accPrefs {
+            "Accurate-SalamanderGrandPiano_flat.Recommended.sfz",
             "Accurate-SalamanderGrandPiano.Recommended.sfz",
             "Accurate-SalamanderGrandPiano_Recommended.sfz",
             "AccurateSalamanderGrand-Z.sfz",
