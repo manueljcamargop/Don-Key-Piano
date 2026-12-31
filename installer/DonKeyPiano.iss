@@ -3,7 +3,7 @@
 ; Soporta opcionalmente Accurate-Salamander V6+ (CC-BY 3.0) y The bitKlavier Grand (CC-BY 4.0).
 
 #ifndef AppVersion
-  #define AppVersion "0.3.0"
+  #define AppVersion "1.0.3"
 #endif
 #ifndef Vst3Dir
   #define Vst3Dir "..\build\DonKeyPiano_artefacts\Release\VST3"
