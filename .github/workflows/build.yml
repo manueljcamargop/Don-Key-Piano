@@ -118,6 +118,25 @@ jobs:
           path: release/
           if-no-files-found: error
 
+      - name: Package Linux VST3 tar.gz & SHA-256
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          VERSION=$(sed -nE 's/^project\(DonKeyPiano VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          mkdir -p dist-linux
+          TAR_NAME="Don-Key-Piano-${VERSION}-Linux-x64-VST3.tar.gz"
+          tar -czf "dist-linux/${TAR_NAME}" -C "build/DonKeyPiano_artefacts/Release/VST3" "Don-Key Piano.vst3"
+          (cd dist-linux && sha256sum "${TAR_NAME}" > "${TAR_NAME}.sha256")
+          ls -lh dist-linux/
+
+      - name: Upload Linux Release Artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DonKeyPiano-Linux-Release
+          path: dist-linux/
+          if-no-files-found: error
+
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -146,5 +165,29 @@ jobs:
             gh release create "$TAG" release-files/* \
               --repo "${GITHUB_REPOSITORY}" \
               --title "Don-Key Piano ${TAG} (Windows x64)" \
+              --generate-notes
+          fi
+  release-linux:
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux Release files
+        uses: actions/download-artifact@v4
+        with:
+          name: DonKeyPiano-Linux-Release
+          path: release-files
+
+      - name: Publish Linux assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "$TAG" release-files/* \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "Don-Key Piano ${TAG}" \
               --generate-notes
           fi
