@@ -49,6 +49,9 @@ public:
 
     juce::String getSampleStatusText() const;
     juce::String getActiveBankLicense() const;
+    dsp::PianoModel getSelectedPianoModel() const noexcept;
+    size_t getActiveBankRamBytes() const;
+    bool isActiveBankMatchingModel (dsp::PianoModel model) const;
     bool isSampleLoading() const noexcept { return sampleManager.isLoading(); }
     float getSampleLoadProgress() const noexcept { return sampleManager.getLoadProgress(); }
     int getActiveVoiceCount() const noexcept { return engine.getActiveVoiceCount(); }

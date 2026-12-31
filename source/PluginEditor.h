@@ -72,6 +72,8 @@ private:
     bool isLoadingSamples = false;
     float loadProgress = 1.0f;
     int lastLoadPct = -1;
+    dsp::PianoModel lastSelectedModel = dsp::PianoModel::SalamanderGrand;
+    size_t lastRamBytes = 0;
 
     juce::Rectangle<int> headerBounds;
     juce::Rectangle<int> leftPanelBounds;

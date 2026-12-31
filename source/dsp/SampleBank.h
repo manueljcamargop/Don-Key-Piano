@@ -14,9 +14,10 @@ namespace donkey::dsp
 
 enum class PianoModel
 {
-    SalamanderGrand = 0,
-    UprightKW = 1,
-    CustomSfz = 2
+    SalamanderGrand = 0, // Studio Grand C5 (Accurate-Salamander V6 / Salamander V3)
+    UprightKW = 1,       // Kawai Upright KW
+    ConcertGrandD = 2,   // Concert Grand D (The bitKlavier Grand / Steinway D)
+    CustomSfz = 3
 };
 
 struct SampleAsset
@@ -37,6 +38,7 @@ struct SampleBank
     std::string licenseInfo;
     juce::File sfzFile;
     std::vector<LoadedRegion> regions;
+    size_t estimatedRamBytes = 0;
 
     // Pre-indexed region indices per MIDI note [0..127] for lock-free O(1) audio-thread lookup
     std::array<std::vector<size_t>, 128> attackByNote;
@@ -59,6 +61,9 @@ public:
 
     static juce::File findSampleBankSfz (PianoModel model);
     static std::vector<juce::File> getSampleSearchRoots();
+    static bool isHighRamModel (PianoModel model) noexcept;
+    static std::string getRamNotice (PianoModel model);
+    static std::string formatBytes (size_t bytes);
 };
 
 class AsyncSampleBankManager : private juce::Thread

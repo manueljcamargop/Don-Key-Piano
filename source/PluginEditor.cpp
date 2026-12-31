@@ -33,22 +33,24 @@ DonKeyPianoEditor::DonKeyPianoEditor (DonKeyPianoProcessor& p)
     prevModelBtn.onClick = [this]
     {
         const int idx = modelSelector.getSelectedItemIndex();
-        const int next = (idx <= 0) ? 1 : (idx - 1);
+        const int next = (idx <= 0 || idx > 2) ? 2 : (idx - 1);
         modelSelector.setSelectedItemIndex (next, juce::sendNotification);
     };
     nextModelBtn.onClick = [this]
     {
         const int idx = modelSelector.getSelectedItemIndex();
-        const int next = (idx >= 1) ? 0 : (idx + 1);
+        const int next = (idx >= 2 || idx < 0) ? 0 : (idx + 1);
         modelSelector.setSelectedItemIndex (next, juce::sendNotification);
     };
 
     addAndMakeVisible (prevModelBtn);
     addAndMakeVisible (nextModelBtn);
 
-    modelSelector.addItem ("Salamander Grand (Yamaha C5)", 1);
-    modelSelector.addItem ("Upright Piano KW (Kawai)", 2);
-    modelSelector.addItem ("Custom SFZ...", 3);
+    modelSelector.addItem ("Studio Grand C5 (Yamaha)", 1);
+    modelSelector.addItem ("Kawai Upright KW", 2);
+    modelSelector.addItem (juce::String::fromUTF8 ("Concert Grand D (Alta RAM)"), 3);
+    modelSelector.addItem ("Custom SFZ...", 4);
+    modelSelector.setTooltip (juce::String::fromUTF8 ("Selecciona el modelo de piano. Concert Grand D (Steinway) usa mucha más RAM (1-3+ GB)."));
     modelSelector.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (modelSelector);
     modelAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
@@ -282,6 +284,43 @@ void DonKeyPianoEditor::paint (juce::Graphics& g)
         g.fillRect (fallboard);
         g.setColour (ui::Palette::goldMuted.withAlpha (0.65f));
         g.fillRoundedRectangle (fallboard.getCentreX() - 26.0f, fallboard.getY() + 2.5f, 52.0f, 5.0f, 1.5f);
+
+        // High-RAM warning badge for Concert Grand D (Steinway D / bitKlavier)
+        const auto selectedModel = audioProcessor.getSelectedPianoModel();
+        if (dsp::SampleBankLoader::isHighRamModel (selectedModel))
+        {
+            const bool matched = audioProcessor.isActiveBankMatchingModel (selectedModel);
+            const size_t ramBytes = matched ? audioProcessor.getActiveBankRamBytes() : 0;
+            const juce::String ramText = (matched && ramBytes > 0)
+                ? juce::String::fromUTF8 ("ALTO CONSUMO DE RAM  ·  Concert Grand D usando ")
+                    + juce::String (dsp::SampleBankLoader::formatBytes (ramBytes)) + " RAM"
+                : juce::String::fromUTF8 ("AVISO: ALTO CONSUMO DE RAM  ·  Concert Grand D puede usar 1–3+ GB RAM (recomendado 16 GB)");
+
+            const float pillW = juce::jmin (harpF.getWidth() - 28.0f, 540.0f);
+            const float pillH = 26.0f;
+            const juce::Rectangle<float> pill (harpF.getCentreX() - pillW * 0.5f, harpF.getY() + 10.0f, pillW, pillH);
+
+            g.setColour (juce::Colour (0xff261b0b).withAlpha (0.90f));
+            g.fillRoundedRectangle (pill, 13.0f);
+            g.setColour (ui::Palette::goldAccent.withAlpha (0.85f));
+            g.drawRoundedRectangle (pill, 13.0f, 1.1f);
+
+            // Crisp vector warning triangle (no font/emoji fallback issues)
+            const float triX = pill.getX() + 18.0f;
+            const float triY = pill.getCentreY();
+            juce::Path tri;
+            tri.addTriangle (triX, triY - 6.0f, triX - 6.5f, triY + 5.5f, triX + 6.5f, triY + 5.5f);
+            g.setColour (ui::Palette::goldAccent);
+            g.fillPath (tri);
+            g.setColour (juce::Colour (0xff191208));
+            g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+            g.drawText ("!", static_cast<int> (triX - 4.0f), static_cast<int> (triY - 4.0f), 8, 10, juce::Justification::centred);
+
+            g.setColour (juce::Colour (0xfff8dfab));
+            g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+            g.drawText (ramText, pill.withTrimmedLeft (30.0f).withTrimmedRight (10.0f).toNearestInt(),
+                        juce::Justification::centredLeft, true);
+        }
 
         // Loading percentage overlay meter while decoding samples
         if (isLoadingSamples)
@@ -573,7 +612,13 @@ void DonKeyPianoEditor::timerCallback()
     if (loadingChanged)
         repaint (footerProgressBounds);
 
-    if (voices != lastVoiceCount || loadingChanged)
+    const auto modelNow = audioProcessor.getSelectedPianoModel();
+    const size_t ramNow = audioProcessor.getActiveBankRamBytes();
+    const bool modelOrRamChanged = (modelNow != lastSelectedModel) || (ramNow != lastRamBytes);
+    lastSelectedModel = modelNow;
+    lastRamBytes = ramNow;
+
+    if (voices != lastVoiceCount || loadingChanged || modelOrRamChanged)
     {
         lastVoiceCount = voices;
         repaint (harpBounds);

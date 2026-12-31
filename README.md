@@ -10,14 +10,15 @@ Open-source, free acoustic piano synthesizer plugin (**VST3 / AU / Standalone**)
   - **Velocity Curve** shaping, **Dynamic Tone / Lid Position** filter, **Sympathetic String Resonance**, **Mid/Side Stereo Width**, **Acoustic Room Reverb**, and transparent soft limiter
   - Lock-free background sample loading & bank caching for instant switching between pianos
 - **Supported Open-Source Sample Banks**:
-  1. **Salamander Grand Piano V3 (Yamaha C5)** — CC-BY 3.0 (Alexander Holm)
-  2. **Upright Piano KW (Kawai)** — CC0 1.0 Public Domain (Gonzalo & Roberto / FreePats)
-  3. **Custom SFZ** — Load any `.sfz` piano library directly from the plugin
+  1. **Studio Grand C5 (Yamaha)** — Prefers **Accurate-Salamander V6+** (`CC-BY 3.0`) when installed, falls back to **Salamander Grand Piano V3** (`CC-BY 3.0`, Alexander Holm / FreePats)
+  2. **Kawai Upright KW** — `CC0 1.0` Public Domain (Gonzalo & Roberto / FreePats)
+  3. **Concert Grand D (Alta RAM)** — **The bitKlavier Grand** (Steinway Model D, `CC-BY 4.0`, Dan Trueman / Princeton University). Displays a high-RAM warning badge and measured RAM usage inside the plugin (1–3+ GB RAM depending on mic/resolution; 16 GB RAM recommended).
+  4. **Custom SFZ** — Load any `.sfz` piano library directly from the plugin
 
 ## Quick Start
 
 ### 1. Download Legal Open-Source Samples
-Audio sample banks are excluded from Git to keep the repository lightweight. Run:
+Audio sample banks are excluded from Git to keep the repository lightweight. To install the default lightweight banks (Salamander V3 + Upright KW), run:
 
 - **macOS / Linux:**
   ```bash
@@ -27,6 +28,14 @@ Audio sample banks are excluded from Git to keep the repository lightweight. Run
   ```powershell
   .\scripts\download_samples.ps1
   ```
+
+#### Optional Higher-Quality Banks (installed separately due to size)
+- **Studio Grand C5 (Accurate-Salamander V6+):** Download from [Accurate-Salamander](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/) and extract into `<Samples>/AccurateSalamanderGrandPiano/` (keeps `sfz_daw/` intact). Don-Key Piano detects it automatically and prioritizes it over Salamander V3.
+- **Concert Grand D (The bitKlavier Grand — ⚠️ High RAM):** Download a mic/resolution pack from [The bitKlavier Grand](https://bitklavier.com/the-bitklavier-grand/) (e.g. Binaural 48 kHz/24-bit on Archive.org), extract into `<Samples>/bitKlavierGrand/`, and generate the SFZ mapping:
+  ```bash
+  python3 scripts/generate_bitklavier_sfz.py <Samples>/bitKlavierGrand
+  ```
+  > Because Don-Key Piano currently loads all decoded audio into RAM (no disk streaming yet), Concert Grand D can consume **1–3+ GB of RAM** depending on the chosen pack.
 
 The plugin automatically searches for sample banks in:
 - `<PluginBundle>/Contents/Resources/Samples` (macOS) or `<PluginDir>/Samples` (Windows/Linux)

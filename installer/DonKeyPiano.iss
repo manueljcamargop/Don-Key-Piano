@@ -2,7 +2,7 @@
 ; Incluye VST3, Standalone y las librerias Salamander Grand V3 + Upright Piano KW.
 
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #ifndef Vst3Dir
   #define Vst3Dir "..\build\DonKeyPiano_artefacts\Release\VST3"

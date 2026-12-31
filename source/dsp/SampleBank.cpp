@@ -112,7 +112,13 @@ std::shared_ptr<SampleBank> SampleBankLoader::loadFromSfz (
         {
             asset = decodeAudioFile (formatManager, region.sampleFile);
             if (asset != nullptr)
+            {
+                const auto bytes = static_cast<size_t> (asset->buffer.getNumChannels())
+                                 * static_cast<size_t> (asset->buffer.getNumSamples())
+                                 * sizeof (float);
+                bank->estimatedRamBytes += bytes;
                 assetCache.emplace (key, asset);
+            }
         }
 
         if (asset == nullptr)
@@ -188,6 +194,50 @@ juce::File SampleBankLoader::findSampleBankSfz (PianoModel model)
 
     if (model == PianoModel::SalamanderGrand)
     {
+        // Prefer Accurate-Salamander V6+ (retuned & balanced), fall back to original Salamander V3
+        const juce::StringArray accSubdirs {
+            "AccurateSalamanderGrandPiano",
+            "AccurateSalamander",
+            "Accurate-Salamander"
+        };
+        const juce::StringArray accPrefs {
+            "Accurate-SalamanderGrandPiano.Recommended.sfz",
+            "Accurate-SalamanderGrandPiano_Recommended.sfz",
+            "AccurateSalamanderGrand-Z.sfz",
+            "AccurateSalamanderGrandPiano.sfz"
+        };
+
+        for (const auto& root : roots)
+        {
+            for (const auto& sub : accSubdirs)
+            {
+                const auto base = root.getChildFile (sub);
+                const auto dawDir = base.getChildFile ("sfz_daw");
+                if (dawDir.isDirectory())
+                {
+                    const auto found = findBestSfzInDirectory (dawDir, accPrefs);
+                    if (found.existsAsFile())
+                        return found;
+                }
+                const auto found = findBestSfzInDirectory (base, accPrefs);
+                if (found.existsAsFile())
+                    return found;
+            }
+            for (const auto& child : root.findChildFiles (juce::File::findDirectories, false, "*Accurate*Salamander*"))
+            {
+                const auto dawDir = child.getChildFile ("sfz_daw");
+                if (dawDir.isDirectory())
+                {
+                    const auto found = findBestSfzInDirectory (dawDir, accPrefs);
+                    if (found.existsAsFile())
+                        return found;
+                }
+                const auto found = findBestSfzInDirectory (child, accPrefs);
+                if (found.existsAsFile())
+                    return found;
+            }
+        }
+
         const juce::StringArray subdirs { "SalamanderGrandPiano", "SalamanderGrandPianoV3", "Salamander" };
         const juce::StringArray sfzPrefs {
             "SalamanderGrandPiano-V3+20200602.sfz",
@@ -238,8 +288,55 @@ juce::File SampleBankLoader::findSampleBankSfz (PianoModel model)
             }
         }
     }
+    else if (model == PianoModel::ConcertGrandD)
+    {
+        const juce::StringArray subdirs { "bitKlavierGrand", "ConcertGrandD", "SteinwayD" };
+        const juce::StringArray sfzPrefs {
+            "bitKlavierGrand.sfz",
+            "ConcertGrandD.sfz",
+            "SteinwayD.sfz"
+        };
+
+        for (const auto& root : roots)
+        {
+            for (const auto& sub : subdirs)
+            {
+                const auto found = findBestSfzInDirectory (root.getChildFile (sub), sfzPrefs);
+                if (found.existsAsFile())
+                    return found;
+            }
+            for (const auto& child : root.findChildFiles (juce::File::findDirectories, false, "*bitKlavier*"))
+            {
+                const auto found = findBestSfzInDirectory (child, sfzPrefs);
+                if (found.existsAsFile())
+                    return found;
+            }
+        }
+    }
 
     return {};
+}
+
+bool SampleBankLoader::isHighRamModel (PianoModel model) noexcept
+{
+    return model == PianoModel::ConcertGrandD;
+}
+
+std::string SampleBankLoader::getRamNotice (PianoModel model)
+{
+    if (model == PianoModel::ConcertGrandD)
+        return "Alto consumo de RAM (1-3+ GB segun microfono/resolucion). Recomendado: 16 GB RAM.";
+    return {};
+}
+
+std::string SampleBankLoader::formatBytes (size_t bytes)
+{
+    const double mb = static_cast<double> (bytes) / (1024.0 * 1024.0);
+    if (mb >= 1024.0)
+        return (juce::String (mb / 1024.0, 2) + " GB").toStdString();
+    if (mb >= 1.0)
+        return (juce::String (mb, 0) + " MB").toStdString();
+    return (juce::String (static_cast<double> (bytes) / 1024.0, 0) + " KB").toStdString();
 }
 
 AsyncSampleBankManager::AsyncSampleBankManager()
@@ -315,15 +412,29 @@ void AsyncSampleBankManager::run()
 
         if (req.model == PianoModel::SalamanderGrand)
         {
-            bankName = "Salamander Grand Piano V3 (Yamaha C5)";
-            licenseInfo = "CC-BY 3.0 — Alexander Holm / FreePats";
             sfzFile = SampleBankLoader::findSampleBankSfz (PianoModel::SalamanderGrand);
+            if (sfzFile.getFullPathName().containsIgnoreCase ("Accurate"))
+            {
+                bankName = "Studio Grand C5 (Accurate-Salamander V6)";
+                licenseInfo = "CC-BY 3.0 — Chisato Yamauchi / Hiroharu Narikawa / Alexander Holm";
+            }
+            else
+            {
+                bankName = "Studio Grand C5 (Salamander Grand V3)";
+                licenseInfo = "CC-BY 3.0 — Alexander Holm / FreePats";
+            }
         }
         else if (req.model == PianoModel::UprightKW)
         {
-            bankName = "Upright Piano KW (Kawai)";
+            bankName = "Kawai Upright KW";
             licenseInfo = "CC0 1.0 Public Domain — Gonzalo & Roberto / FreePats";
             sfzFile = SampleBankLoader::findSampleBankSfz (PianoModel::UprightKW);
+        }
+        else if (req.model == PianoModel::ConcertGrandD)
+        {
+            bankName = "Concert Grand D (Steinway D · bitKlavier)";
+            licenseInfo = "CC-BY 4.0 — Dan Trueman / Princeton University";
+            sfzFile = SampleBankLoader::findSampleBankSfz (PianoModel::ConcertGrandD);
         }
 
         std::string status;
@@ -331,7 +442,10 @@ void AsyncSampleBankManager::run()
 
         if (! sfzFile.existsAsFile())
         {
-            status = "Sample bank not found for " + bankName + ". Run scripts/download_samples.sh or load an .sfz file.";
+            if (req.model == PianoModel::ConcertGrandD)
+                status = "Concert Grand D no encontrado. Descarga bitKlavier Grand y genera bitKlavierGrand.sfz (ver README).";
+            else
+                status = "Banco no encontrado para " + bankName + ". Ejecuta scripts/download_samples.sh o carga un .sfz.";
         }
         else
         {
@@ -352,13 +466,14 @@ void AsyncSampleBankManager::run()
             {
                 loaded = std::const_pointer_cast<SampleBank> (cached);
                 loadProgress.store (1.0f, std::memory_order_relaxed);
-                status = "Loaded " + bankName + " (" + std::to_string (loaded->regions.size()) + " regions, cached)";
+                status = bankName + " (" + std::to_string (loaded->regions.size()) + " regiones, "
+                       + SampleBankLoader::formatBytes (loaded->estimatedRamBytes) + " RAM, cache)";
             }
             else
             {
                 {
                     const juce::ScopedLock sl (stateLock);
-                    statusText = "Loading " + bankName + "...";
+                    statusText = "Cargando " + bankName + "...";
                 }
 
                 std::string errorMsg;
@@ -366,7 +481,8 @@ void AsyncSampleBankManager::run()
                 if (loaded != nullptr)
                 {
                     loadProgress.store (1.0f, std::memory_order_relaxed);
-                    status = "Loaded " + bankName + " (" + std::to_string (loaded->regions.size()) + " regions)";
+                    status = bankName + " (" + std::to_string (loaded->regions.size()) + " regiones, "
+                           + SampleBankLoader::formatBytes (loaded->estimatedRamBytes) + " RAM)";
                 }
                 else if (cancelCurrent.load())
                 {

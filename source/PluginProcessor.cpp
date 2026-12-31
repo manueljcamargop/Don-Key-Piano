@@ -86,7 +86,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout DonKeyPianoProcessor::create
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { kParamModel, 1 },
         "Piano Model",
-        juce::StringArray { "Salamander Grand (Yamaha C5)", "Upright Piano KW (Kawai)", "Custom SFZ" },
+        juce::StringArray {
+            "Studio Grand C5 (Yamaha)",
+            "Kawai Upright KW",
+            juce::String::fromUTF8 ("Concert Grand D (Alta RAM)"),
+            "Custom SFZ"
+        },
         0));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
@@ -313,7 +318,8 @@ void DonKeyPianoProcessor::applyCharacterPreset (int presetIndex)
     }
     else if (presetIndex == 1) // Concierto
     {
-        setParam (kParamModel, 0.0f);
+        const bool hasConcertGrandD = dsp::SampleBankLoader::findSampleBankSfz (dsp::PianoModel::ConcertGrandD).existsAsFile();
+        setParam (kParamModel, hasConcertGrandD ? 2.0f : 0.0f);
         setParam (kParamMicDistance, 0.60f);
         setParam (kParamTone, 0.30f);
         setParam (kParamLidPosition, 1.00f);
@@ -355,8 +361,7 @@ void DonKeyPianoProcessor::parameterChanged (const juce::String& parameterID, fl
 
 void DonKeyPianoProcessor::triggerBankLoadForCurrentModel()
 {
-    const int idx = static_cast<int> (std::round (paramModel->load()));
-    const auto model = static_cast<dsp::PianoModel> (std::clamp (idx, 0, 2));
+    const auto model = getSelectedPianoModel();
 
     juce::File customCopy;
     {
@@ -374,7 +379,7 @@ void DonKeyPianoProcessor::loadCustomSfzFile (const juce::File& sfzFile)
         customSfzFile = sfzFile;
     }
     if (auto* p = apvts.getParameter (kParamModel))
-        p->setValueNotifyingHost (p->convertTo0to1 (2.0f));
+        p->setValueNotifyingHost (p->convertTo0to1 (3.0f));
     sampleManager.requestLoad (dsp::PianoModel::CustomSfz, sfzFile);
 }
 
@@ -387,7 +392,41 @@ juce::String DonKeyPianoProcessor::getActiveBankLicense() const
 {
     if (const auto bank = sampleManager.getCurrentBank(); bank != nullptr)
         return juce::String (bank->licenseInfo);
-    return "Salamander Grand (CC-BY 3.0 Alexander Holm) | Upright KW (CC0 1.0 FreePats)";
+    return "Accurate-Salamander / Salamander (CC-BY 3.0) | bitKlavier D (CC-BY 4.0) | Upright KW (CC0)";
+}
+
+dsp::PianoModel DonKeyPianoProcessor::getSelectedPianoModel() const noexcept
+{
+    const int idx = static_cast<int> (std::round (paramModel->load()));
+    return static_cast<dsp::PianoModel> (std::clamp (idx, 0, 3));
+}
+
+size_t DonKeyPianoProcessor::getActiveBankRamBytes() const
+{
+    if (const auto bank = sampleManager.getCurrentBank(); bank != nullptr)
+        return bank->estimatedRamBytes;
+    return 0;
+}
+
+bool DonKeyPianoProcessor::isActiveBankMatchingModel (dsp::PianoModel model) const
+{
+    const auto bank = sampleManager.getCurrentBank();
+    if (bank == nullptr)
+        return false;
+
+    const juce::String name (bank->bankName);
+    switch (model)
+    {
+        case dsp::PianoModel::SalamanderGrand:
+            return name.containsIgnoreCase ("Studio Grand C5") || name.containsIgnoreCase ("Salamander");
+        case dsp::PianoModel::UprightKW:
+            return name.containsIgnoreCase ("Upright");
+        case dsp::PianoModel::ConcertGrandD:
+            return name.containsIgnoreCase ("Concert Grand D") || name.containsIgnoreCase ("bitKlavier");
+        case dsp::PianoModel::CustomSfz:
+            return name.containsIgnoreCase ("Custom SFZ");
+    }
+    return false;
 }
 
 juce::AudioProcessorEditor* DonKeyPianoProcessor::createEditor()

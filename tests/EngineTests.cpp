@@ -113,6 +113,7 @@ bool testEngineAudioAndSustainPedal()
     auto bank = SampleBankLoader::loadFromSfz (sfzFile, "Test Piano", "CC0", nullptr, &err, &loadProg);
     REQUIRE (bank != nullptr);
     REQUIRE (bank->isValid());
+    REQUIRE (bank->estimatedRamBytes > 0);
     REQUIRE (loadProg.load() >= 0.99f);
 
     PianoEngine engine;
@@ -227,6 +228,40 @@ bool testRealSalamanderBankIfPresent()
               << ", cc64Regions=" << bank->cc64Regions.size() << ", rms=" << rms << ")\n";
     return true;
 }
+
+bool testModelRamNoticesAndFormatting()
+{
+    REQUIRE (! SampleBankLoader::isHighRamModel (PianoModel::SalamanderGrand));
+    REQUIRE (! SampleBankLoader::isHighRamModel (PianoModel::UprightKW));
+    REQUIRE (SampleBankLoader::isHighRamModel (PianoModel::ConcertGrandD));
+    REQUIRE (! SampleBankLoader::isHighRamModel (PianoModel::CustomSfz));
+    REQUIRE (! SampleBankLoader::getRamNotice (PianoModel::ConcertGrandD).empty());
+    REQUIRE (SampleBankLoader::getRamNotice (PianoModel::UprightKW).empty());
+    REQUIRE (SampleBankLoader::formatBytes (512ULL * 1024ULL) == "512 KB");
+    REQUIRE (SampleBankLoader::formatBytes (256ULL * 1024ULL * 1024ULL) == "256 MB");
+    REQUIRE (SampleBankLoader::formatBytes (2ULL * 1024ULL * 1024ULL * 1024ULL) == "2.00 GB");
+    std::cout << "[PASS] testModelRamNoticesAndFormatting\n";
+    return true;
+}
+
+bool testRealConcertGrandDBankIfPresent()
+{
+    const auto concertSfz = SampleBankLoader::findSampleBankSfz (PianoModel::ConcertGrandD);
+    if (! concertSfz.existsAsFile())
+    {
+        std::cout << "[SKIP] testRealConcertGrandDBankIfPresent (bitKlavierGrand not installed)\n";
+        return true;
+    }
+
+    std::string err;
+    auto bank = SampleBankLoader::loadFromSfz (concertSfz, "Concert Grand D", "CC-BY 4.0", nullptr, &err);
+    REQUIRE (bank != nullptr);
+    REQUIRE (bank->isValid());
+    REQUIRE (bank->estimatedRamBytes > 0);
+    std::cout << "[PASS] testRealConcertGrandDBankIfPresent (regions=" << bank->regions.size()
+              << ", ram=" << SampleBankLoader::formatBytes (bank->estimatedRamBytes) << ")\n";
+    return true;
+}
 } // namespace
 
 int main()
@@ -234,8 +269,10 @@ int main()
     if (! testMidiNoteParsing()) return 1;
     if (! testSfzParserCascading()) return 1;
     if (! testEngineAudioAndSustainPedal()) return 1;
+    if (! testModelRamNoticesAndFormatting()) return 1;
     if (! testRealUprightKwBankIfPresent()) return 1;
     if (! testRealSalamanderBankIfPresent()) return 1;
+    if (! testRealConcertGrandDBankIfPresent()) return 1;
     std::cout << "All Don-Key Piano engine tests passed.\n";
     return 0;
 }
