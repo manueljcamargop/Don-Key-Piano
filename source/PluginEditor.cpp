@@ -464,14 +464,14 @@ void DonKeyPianoEditor::resized()
 
     // Footer (22px)
     auto footer = area.removeFromBottom (22).reduced (10, 2);
-    creditsLabel.setBounds (footer.removeFromRight (400));
+    creditsLabel.setBounds (footer.removeFromRight (juce::jmin (560, footer.getWidth() / 2)));
     footerProgressBounds = footer.removeFromRight (110);
     statusLabel.setBounds (footer);
 
     // Header (64px)
     headerBounds = area.removeFromTop (64);
     auto hdrInner = headerBounds.reduced (10, 6);
-    hdrInner.removeFromLeft (280); // Space for logo & DON-KEY PIANO VST3 v0.2.0
+    hdrInner.removeFromLeft (280); // Space for logo & DON-KEY PIANO VST3 version label
 
     auto rightHdr = hdrInner.removeFromRight (235);
     meterBounds = rightHdr.removeFromRight (168).reduced (6, 8);
@@ -605,8 +605,19 @@ void DonKeyPianoEditor::timerCallback()
         : (audioProcessor.getSampleStatusText() + "  |  Voces activas: " + juce::String (voices));
 
     statusLabel.setText (statusText, juce::dontSendNotification);
-    creditsLabel.setText (juce::String::fromUTF8 ("Créditos: ") + audioProcessor.getActiveBankLicense(),
-                          juce::dontSendNotification);
+    const juce::String creditsNow = juce::String::fromUTF8 ("Créditos: ") + audioProcessor.getActiveBankLicense();
+    if (creditsNow != lastCreditsText)
+    {
+        lastCreditsText = creditsNow;
+        creditsLabel.setText (creditsNow, juce::dontSendNotification);
+        creditsLabel.setTooltip (
+            juce::String::fromUTF8 (
+                "Créditos de muestras (ver CREDITS.md):\n"
+                "• Studio Grand C5: Accurate-Salamander (CC-BY 3.0 — Chisato Yamauchi / Hiroharu Narikawa) "
+                "y Salamander Grand V3 (CC-BY 3.0 — Alexander Holm / FreePats)\n"
+                "• Kawai Upright KW: CC0 1.0 — Gonzalo & Roberto / FreePats\n"
+                "• Concert Grand D: The bitKlavier Grand (CC-BY 4.0 — Dan Trueman / Princeton University)"));
+    }
 
     repaint (meterBounds);
     if (loadingChanged)

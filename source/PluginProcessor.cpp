@@ -392,7 +392,7 @@ juce::String DonKeyPianoProcessor::getActiveBankLicense() const
 {
     if (const auto bank = sampleManager.getCurrentBank(); bank != nullptr)
         return juce::String (bank->licenseInfo);
-    return "Accurate-Salamander / Salamander (CC-BY 3.0) | bitKlavier D (CC-BY 4.0) | Upright KW (CC0)";
+    return "Salamander/Accurate (CC-BY 3.0 Holm/Yamauchi) | bitKlavier D (CC-BY 4.0 Trueman) | Upright KW (CC0)";
 }
 
 dsp::PianoModel DonKeyPianoProcessor::getSelectedPianoModel() const noexcept

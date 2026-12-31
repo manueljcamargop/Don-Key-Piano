@@ -74,6 +74,7 @@ private:
     int lastLoadPct = -1;
     dsp::PianoModel lastSelectedModel = dsp::PianoModel::SalamanderGrand;
     size_t lastRamBytes = 0;
+    juce::String lastCreditsText;
 
     juce::Rectangle<int> headerBounds;
     juce::Rectangle<int> leftPanelBounds;
@@ -82,6 +83,7 @@ private:
     juce::Rectangle<int> meterBounds;
     juce::Rectangle<int> footerProgressBounds;
 
+    juce::TooltipWindow tooltipWindow { this, 400 };
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DonKeyPianoEditor)

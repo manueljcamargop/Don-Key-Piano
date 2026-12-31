@@ -169,7 +169,7 @@ jobs:
           fi
   release-linux:
     if: always() && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, release]
     runs-on: ubuntu-latest
     steps:
       - name: Download Linux Release files
@@ -189,5 +189,6 @@ jobs:
             gh release create "$TAG" release-files/* \
               --repo "${GITHUB_REPOSITORY}" \
               --title "Don-Key Piano ${TAG}" \
-              --generate-notes
+              --generate-notes \
+              || gh release upload "$TAG" release-files/* --repo "${GITHUB_REPOSITORY}" --clobber
           fi

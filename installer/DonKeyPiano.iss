@@ -1,5 +1,6 @@
 ; Instalador de Windows Full para Don-Key Piano (Inno Setup 6)
 ; Incluye VST3, Standalone y las librerias Salamander Grand V3 + Upright Piano KW.
+; Soporta opcionalmente Accurate-Salamander V6+ (CC-BY 3.0) y The bitKlavier Grand (CC-BY 4.0).
 
 #ifndef AppVersion
   #define AppVersion "0.3.0"
